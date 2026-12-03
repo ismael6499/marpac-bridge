@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <!-- Outer acoustic ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.16"
+        android:pathData="M64,10 A54,54 0 1,1 63.99,10 Z" />
+    <!-- 6 curved turbine blades for Marpac Dohm acoustic fan -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,52 C56,28 65,14 78,18 C88,21 88,37 74,50 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M74,55 C94,40 110,46 110,59 C110,70 95,74 78,64 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,67 C98,74 106,90 97,101 C89,110 75,101 69,80 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M66,76 C73,100 64,114 51,110 C41,107 41,91 55,78 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,73 C34,88 18,82 18,69 C18,58 33,54 50,64 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,61 C30,54 22,38 31,27 C39,18 53,27 59,48 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.35"
+        android:pathData="M64,46 A18,18 0 1,1 63.99,46 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,51 A13,13 0 1,1 63.99,51 Z" />
+</vector>

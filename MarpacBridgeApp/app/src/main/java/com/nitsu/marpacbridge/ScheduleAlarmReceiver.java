@@ -116,15 +116,7 @@ public class ScheduleAlarmReceiver extends BroadcastReceiver {
                     editor.apply();
 
                     // Broadcast state update immediately for Tasker / UI / Watch
-                    int curPower = prefs.getInt("last_power_state", 0);
-                    int curVol = prefs.getInt("last_volume", 5);
-                    String timeStr = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-                    Intent stateBroadcast = new Intent("com.nitsu.marpacbridge.ACTION_STATE_CHANGED");
-                    stateBroadcast.putExtra("power", curPower);
-                    stateBroadcast.putExtra("power_text", curPower == 1 ? "ON" : "OFF");
-                    stateBroadcast.putExtra("volume", curVol);
-                    stateBroadcast.putExtra("last_update", timeStr);
-                    context.sendBroadcast(stateBroadcast);
+                    com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(context, false);
 
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

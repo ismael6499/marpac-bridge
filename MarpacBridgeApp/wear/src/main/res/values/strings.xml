@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Marpac Bridge</string>
+    <string name="tile_label">Marpac Noise</string>
+    <string name="tile_header_on">%1$s • ON (%2$02d)</string>
+    <string name="tile_header_off">%1$s • OFF</string>
+    <string name="tile_power_on">Power ON</string>
+    <string name="tile_power_off">Power OFF</string>
+    <string name="tile_spd_fmt">Spd %1$02d</string>
+    <string name="tile_open_app">Open</string>
+
+    <string name="wear_status_on">ON • Speed %1$02d</string>
+    <string name="wear_status_off">OFF • Speed %1$02d</string>
+    <string name="wear_power_on">Machine ON</string>
+    <string name="wear_power_off">Machine OFF</string>
+    <string name="wear_spd_fmt">Speed %1$02d</string>
+    <string name="wear_spd_down">-</string>
+    <string name="wear_spd_up">+</string>
+    <string name="wear_sync_time">Sync Clock</string>
+    <string name="wear_nav_schedules">Schedules</string>
+    <string name="wear_nav_schedules_count">Schedules (%1$d)</string>
+    <string name="wear_schedules_title">Toggle Schedules</string>
+    <string name="wear_no_schedules">No schedules yet.\nCreate one on the phone app.</string>
+    <string name="wear_sched_once">Once</string>
+    <string name="wear_sched_daily">Every day</string>
+    <string name="wear_sched_weekdays">Mon–Fri</string>
+    <string name="wear_sched_custom">Custom</string>
+    <string name="wear_state_on">ON</string>
+    <string name="wear_state_off">OFF</string>
+    <string name="wear_back">Back</string>
+</resources>

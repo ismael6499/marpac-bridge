@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Marpac Bridge</string>
+    <string name="app_subtitle">Control BLE Yogasleep y Reloj</string>
+    <string name="default_device_name">Yogasleep Dohm</string>
+    <string name="default_mac">00:22:A3:05:49:33</string>
+    <string name="default_vol_num">05</string>
+    <string name="status_badge_default">·</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="cd_back">Volver</string>
+    <string name="cd_device_setup">Configuración BLE y Logs</string>
+    <string name="cd_schedules">Horarios</string>
+    <string name="cd_shortcuts">Accesos directos</string>
+    <string name="cd_settings">Ajustes</string>
+    <string name="cd_machine_graphic">Gráfico de la máquina de ruido</string>
+    <string name="cd_pair_help">Ayuda de emparejamiento</string>
+    <string name="title_device">Configuración BLE y Logs</string>
+    <string name="title_schedules">Horarios</string>
+    <string name="title_shortcuts">Accesos en inicio</string>
+    <string name="title_settings">Ajustes</string>
+
+    <!-- Warnings & Readiness -->
+    <string name="ble_warning_bt_off">El Bluetooth está apagado. Encendelo para controlar la máquina.</string>
+    <string name="ble_warning_permission">Se requieren permisos de Bluetooth para escanear y conectar.</string>
+    <string name="ble_warning_action">Activar</string>
+    <string name="pair_warning_desc">Consultá el Unit Number una vez para vincular tu máquina.</string>
+    <string name="pair_warning_action">Configurar</string>
+    <string name="err_bluetooth_off">Encendé el Bluetooth primero</string>
+    <string name="err_permission_denied">Permiso de Bluetooth denegado</string>
+    <string name="err_no_mac">Configurá la dirección MAC primero</string>
+
+    <!-- Hero & Remote -->
+    <string name="hero_query">Vincular</string>
+    <string name="hero_sync">Hora</string>
+    <string name="hero_toggle">Alternar</string>
+    <string name="hero_logs">Logs</string>
+    <string name="hero_status_on">ENCENDIDO • Vel %1$02d</string>
+    <string name="hero_status_off">APAGADO • Vel %1$02d</string>
+    <string name="last_update_placeholder">Último registro: --:--</string>
+    <string name="last_update_fmt">Último registro: %1$s</string>
+    <string name="subtitle_unit_fmt">Unidad #%1$s</string>
+    <string name="subtitle_not_paired">Tocá el ícono Bluetooth para vincular</string>
+
+    <string name="section_machine">Máquina de Ruido</string>
+    <string name="btn_on">ON</string>
+    <string name="btn_off">OFF</string>
+    <string name="label_speed">Vel.</string>
+    <string name="speed_down">-</string>
+    <string name="speed_up">+</string>
+    <string name="preset_low">Bajo (2)</string>
+    <string name="preset_med">Medio (5)</string>
+    <string name="preset_high">Alto (8)</string>
+    <string name="preset_max">Máx (10)</string>
+    <string name="row_sync_clock">Sincronizar reloj del equipo</string>
+    <string name="row_sync_now">Sincronizar</string>
+
+    <string name="schedules_summary_none">Tocar para gestionar</string>
+    <string name="schedules_summary_fmt">%1$d activos / %2$d total</string>
+    <string name="shortcuts_entry_hint">Fijar botones toggle</string>
+
+    <!-- Pairing & Dialogs -->
+    <string name="pair_dialog_title">Emparejar dispositivo</string>
+    <string name="pair_dialog_msg">Mantené apretado el botón físico de encendido en tu Yogasleep por 5 segundos para entrar en modo pairing, y luego tocá Continuar.</string>
+    <string name="btn_continue">Continuar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="btn_save">Guardar</string>
+    <string name="btn_ok">Aceptar</string>
+    <string name="disconnect_title">Desconectar</string>
+    <string name="disconnect_msg">¿Desconectar la sesión BLE activa del dispositivo?</string>
+    <string name="forget_title">Olvidar dispositivo</string>
+    <string name="forget_msg">Esto desvinculará el equipo y borrará su Unit Number guardado. Tendrás que volver a emparejarlo. ¿Continuar?</string>
+    <string name="toast_forgotten">Dispositivo olvidado y desvinculado</string>
+    <string name="toast_unit_saved">Unit Number guardado: %1$s</string>
+    <string name="toast_found_device">Dispositivo encontrado: %1$s</string>
+    <string name="toast_bt_required">Se necesitan permisos de Bluetooth/Ubicación para escanear</string>
+    <string name="toast_logs_copied">Logs copiados al portapapeles</string>
+
+    <!-- Device & BLE Screen -->
+    <string name="device_ble_section">Dispositivo BLE y Emparejamiento</string>
+    <string name="hint_mac_address">Dirección MAC BLE</string>
+    <string name="btn_scan">Escanear</string>
+    <string name="btn_scanning">Escaneando…</string>
+    <string name="btn_query_unit">Consultar ID</string>
+    <string name="btn_disconnect">Desconectar</string>
+    <string name="btn_forget">Olvidar equipo</string>
+    <string name="label_unit_number">Unit Number</string>
+    <string name="unit_not_queried">No consultado</string>
+    <string name="logs_title">Logs del sistema BLE</string>
+    <string name="logs_init">App inicializada.\n</string>
+    <string name="btn_copy_logs">Copiar Logs</string>
+    <string name="btn_clear_logs">Limpiar</string>
+
+    <!-- Shortcuts Screen -->
+    <string name="shortcuts_hint">Tocá cualquier acción para fijar un botón 1x1 de encendido o velocidad en tu pantalla de inicio.</string>
+    <string name="shortcut_open_app_opt">Abrir la app al ejecutar</string>
+    <string name="shortcut_pin_action">Fijar</string>
+    <string name="shortcut_pin_requested">Acceso directo enviado al launcher</string>
+    <string name="shortcut_not_supported">El launcher no soporta accesos fijados</string>
+    <string name="sc_power_toggle">Alternar Máquina de Ruido</string>
+    <string name="sc_power_on">Encender Máquina</string>
+    <string name="sc_power_off">Apagar Máquina</string>
+    <string name="sc_vol_up">Velocidad / Volumen +1</string>
+    <string name="sc_vol_down">Velocidad / Volumen -1</string>
+    <string name="sc_vol_1">Velocidad Nivel 1</string>
+    <string name="sc_vol_2">Velocidad Nivel 2</string>
+    <string name="sc_vol_3">Velocidad Nivel 3</string>
+    <string name="sc_vol_4">Velocidad Nivel 4</string>
+    <string name="sc_vol_5">Velocidad Nivel 5</string>
+    <string name="sc_vol_6">Velocidad Nivel 6</string>
+    <string name="sc_vol_7">Velocidad Nivel 7</string>
+    <string name="sc_vol_8">Velocidad Nivel 8</string>
+    <string name="sc_vol_9">Velocidad Nivel 9</string>
+    <string name="sc_vol_10">Velocidad Nivel 10</string>
+    <string name="sc_sync_time">Sincronizar Reloj</string>
+    <string name="sc_feedback_on">Máquina: ENCENDIDA</string>
+    <string name="sc_feedback_off">Máquina: APAGADA</string>
+    <string name="sc_feedback_vol">Velocidad: %1$02d</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_device_section">Dispositivo y Sincronización Watch</string>
+    <string name="device_name_hint">Nombre del dispositivo (teléfono y reloj)</string>
+    <string name="settings_save_name">Guardar Nombre</string>
+    <string name="settings_name_saved">Nombre actualizado</string>
+    <string name="settings_sync_wear">Sincronizar con el Reloj</string>
+    <string name="settings_wear_synced">Sincronización enviada al reloj</string>
+    <string name="settings_app_section">Apariencia e Idioma</string>
+    <string name="theme_label">Tema</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_system">Sistema</string>
+    <string name="language_label">Idioma</string>
+    <string name="lang_system">Sistema</string>
+    <string name="lang_en">English</string>
+    <string name="lang_es">Español</string>
+    <string name="settings_tools_section">Configuración BLE y API</string>
+    <string name="btn_open_ble_setup">Abrir Configuración BLE y Logs</string>
+    <string name="btn_api_docs">Guía de Tasker e Intents</string>
+
+    <!-- Schedules -->
+    <string name="schedules_hint">Los slots de hardware (máx. 3) guardan planes en la memoria del equipo. Las alarmas locales corren en el teléfono con condiciones opcionales.</string>
+    <string name="schedules_empty">Todavía no hay planes. Tocá Agregar Plan para crear uno.</string>
+    <string name="schedule_add">+ Agregar Plan</string>
+    <string name="schedule_edit">Editar Plan</string>
+    <string name="schedule_add_title">Agregar Plan</string>
+    <string name="schedule_edit_title">Editar Plan</string>
+    <string name="schedule_delete">Eliminar</string>
+    <string name="schedule_delete_title">Eliminar Plan</string>
+    <string name="schedule_delete_msg">¿Eliminar este plan programado?</string>
+    <string name="schedule_default_time">22:00 → 07:00</string>
+    <string name="schedule_default_meta">Todos los días • Vol 05</string>
+    <string name="schedule_type_hw_short">Hardware</string>
+    <string name="schedule_type_local_short">Teléfono</string>
+    <string name="schedule_mode_label">Modo de Plan</string>
+    <string name="schedule_mode_hw">Slot de Hardware</string>
+    <string name="schedule_mode_local">Alarma Local</string>
+    <string name="schedule_turn_on">Encender (ON)</string>
+    <string name="schedule_turn_off">Apagar (OFF)</string>
+    <string name="schedule_time_on">Hora ON:</string>
+    <string name="schedule_time_off">Hora OFF:</string>
+    <string name="schedule_vol_range">Volumen / Velocidad (1–10):</string>
+    <string name="schedule_on_conditions">Condiciones para encender:</string>
+    <string name="schedule_off_conditions">Condiciones para apagar:</string>
+    <string name="schedule_add_on_cond">+ Agregar Condición ON</string>
+    <string name="schedule_add_off_cond">+ Agregar Condición OFF</string>
+    <string name="schedule_repeat_on">Repetir los días:</string>
+    <string name="schedule_exact_alarm_warning">Se recomienda el permiso de alarmas exactas para que los planes locales se ejecuten a tiempo.</string>
+    <string name="schedule_err_on_off">Activá al menos ON u OFF</string>
+    <string name="schedule_err_days">Seleccioná al menos un día</string>
+    <string name="schedule_err_hw_limit">Máximo 3 slots de hardware soportados por Yogasleep</string>
+    <string name="schedule_saved">Plan guardado</string>
+    <string name="schedule_save_err">Error al guardar el plan</string>
+    <string name="schedule_load_err">Error al cargar horarios</string>
+    <string name="schedule_cond_if">Si:</string>
+    <string name="schedule_cond_paren">Parén:</string>
+    <string name="schedule_cond_logic">Conector:</string>
+    <string name="cond_var_volume">Volumen</string>
+    <string name="cond_var_power">Encendido</string>
+    <string name="day_sun">Dom</string>
+    <string name="day_mon">Lun</string>
+    <string name="day_tue">Mar</string>
+    <string name="day_wed">Mié</string>
+    <string name="day_thu">Jue</string>
+    <string name="day_fri">Vie</string>
+    <string name="day_sat">Sáb</string>
+    <string name="day_every_day">Todos los días</string>
+    <string name="day_weekdays">Lun–Vie</string>
+
+    <!-- Tasker & Pairing Help Docs -->
+    <string name="api_docs_title">Guía de Tasker y Automatización</string>
+    <string name="api_docs_body">Acción: com.nitsu.marpacbridge.ACTION_CONTROL\nPaquete: com.nitsu.marpacbridge\nDestino: Broadcast Receiver\nBroadcast de estado: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nComandos (extra \"command\"):\n• power_toggle (o toggle)\n• power_on (extra opcional \"value\" = 1..10)\n• power_off\n• power (con int extra \"state\": 1 o 0, opcional \"level\": 1..10)\n• volume / level (con extra \"level\" o \"value\": 1..10)\n• volume_up / volume_down\n• sync_time\n• schedule_toggle (extra \"value\" = ID del plan)\n• get_state (responde en ACTION_STATE_RESPONSE)\n\nPrueba ADB:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
+    <string name="pair_help_title">Emparejamiento y Configuración</string>
+    <string name="pair_help_body">1. Abrí Configuración BLE y Logs (ícono Bluetooth arriba a la izquierda) y tocá Escanear.\n2. Mantené presionado el botón físico de encendido en la máquina por 5 segundos para modo pairing.\n3. Tocá Consultar ID para guardar el Unit Number.\n4. Una vez vinculado, podés usar la app, accesos en pantalla de inicio, Quick Settings tile, Tasker y la app del reloj.</string>
+</resources>

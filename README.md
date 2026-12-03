@@ -19,10 +19,15 @@ Designed for users seeking reliable control without proprietary cloud accounts, 
 - **100% Offline & Private**: Zero registration, no cloud telemetry, and no internet access required.
 - Robust BLE command queue with automated re-connection, packet throttling (300ms inter-op delay), and state synchronization.
 
-### 🎛️ Complete Device Management
-- Instant **Power ON / OFF** toggle.
-- Discrete **Fan Speed / Volume Level (1–10)** regulation with real-time hardware feedback.
-- Live status badge monitoring BLE connection state and machine telemetry.
+### 🎛️ Complete Device Management & Modern UI
+- Clean dark-first Material 3 interface with **Dark / Light / System** theme selector and **English / Spanish** in-app language switcher (`System | English | Español`).
+- Instant **Power ON / OFF** toggle with animated hero visual, **Volume / Speed (1–10)** slider + step buttons + quick presets (`Low`, `Med`, `High`, `Max`), and **Clock Synchronization**.
+- Dedicated **Home Screen Shortcuts** (`ShortcutHelper` + `ShortcutActionActivity`) to pin 1x1 toggle, ON/OFF, speed `+1`/`-1`, speed `1..10`, and clock sync buttons directly to your launcher.
+
+### ⌚ Wear OS Companion & Quick Tile (`:wear`)
+- Native Wear OS app with rotary bezel/crown scrolling, swipe-back navigation stack, 1-tap **Power Toggle**, **Speed `-` / `+` (1–10)** controls, **Clock Sync**, and **Schedule Toggles** (`ON/OFF`).
+- Built-in **Wear OS Quick Tile** (`MarpacWearTileService`) for instant wrist control without opening the app.
+- Bidirectional state & schedule synchronization with the phone via Google Play Services Wearable Data Layer.
 
 ### ⏰ Advanced Schedule & Condition Engine
 - **Hardware & Local Plans**: Sync schedules directly to the sound machine's internal memory or manage flexible local software alarms.
@@ -52,9 +57,10 @@ com.nitsu.marpacbridge.ACTION_CONTROL
 
 | Extra String | Type | Values / Description |
 |---|---|---|
-| `command` | `String` | `"power"`, `"level"`, `"volume"`, `"get_state"` |
+| `command` | `String` | `"power_toggle"`, `"power_on"`, `"power_off"`, `"power"`, `"volume"`, `"level"`, `"volume_up"`, `"volume_down"`, `"sync_time"`, `"schedule_toggle"`, `"get_state"` |
 | `state` | `int` | `1` (Power ON), `0` (Power OFF) |
 | `level` or `volume` | `int` | `1` to `10` (Desired fan speed / volume) |
+| `value` | `String` | Optional value (`"1"`–`"10"` for volume, or schedule ID for `"schedule_toggle"`) |
 
 ### Examples via ADB:
 
@@ -100,14 +106,29 @@ MarpacBridgeApp/
 │   ├── src/main/
 │   │   ├── AndroidManifest.xml
 │   │   ├── java/com/nitsu/marpacbridge/
-│   │   │   ├── BLEService.java             # Foreground service managing GATT BLE lifecycle & command queue
-│   │   │   ├── MainActivity.java           # Controls UI, device pairing, condition builder & plan editor
-│   │   │   ├── MarpacReceiver.java         # Broadcast receiver for Tasker / external automation intents
-│   │   │   ├── MarpacTileService.java      # Android Quick Settings tile service
-│   │   │   └── ScheduleAlarmReceiver.java  # Exact AlarmManager receiver with boolean logic evaluator
-│   │   └── res/                            # Neon icon, layouts, colors, drawables
-│   └── build.gradle                        # Application build configuration (Java 17, SDK 34)
-├── gradle/wrapper/                         # Gradle 8.4 wrapper distribution
+│   │   │   ├── BLEService.java                  # Foreground service managing GATT BLE lifecycle & command queue
+│   │   │   ├── MainActivity.java                # SmartFan-style UI, BLE setup, schedules, shortcuts & settings
+│   │   │   ├── MarpacReceiver.java              # Broadcast receiver for Tasker / external automation intents
+│   │   │   ├── MarpacTileService.java           # Android Quick Settings tile service
+│   │   │   ├── ScheduleAlarmReceiver.java       # Exact AlarmManager receiver with boolean logic evaluator
+│   │   │   ├── data/MarpacPrefs.java            # Persisted state, theme & EN/ES language preferences
+│   │   │   ├── engine/MarpacCommandDispatcher.java # Unified command pipeline (UI, Shortcuts, Tile, Wear, Tasker)
+│   │   │   ├── shortcut/                        # Pinned 1x1 Home Screen shortcuts & translucent runner
+│   │   │   └── wear/                            # Wearable Data Layer sync & message listener
+│   │   └── res/                                 # Dark/Light Material 3 layouts, EN/ES strings, vector icons
+│   └── build.gradle                             # Phone app configuration (Java 17, API 26+)
+├── wear/
+│   ├── src/main/
+│   │   ├── AndroidManifest.xml
+│   │   ├── java/com/nitsu/marpacbridge/
+│   │   │   ├── ui/WearMainActivity.java         # Wear OS controller (toggle, speed 1–10, schedule toggles)
+│   │   │   ├── tile/MarpacWearTileService.java  # Wear OS Quick Tile (power toggle, speed - / +)
+│   │   │   ├── service/WatchWearListenerService.java # Data Layer listener updating watch UI & tile
+│   │   │   └── wear/                            # Watch preferences & Wearable MessageClient sender
+│   │   └── res/                                 # Round/AMOLED Wear layouts & EN/ES strings
+│   └── build.gradle                             # Wear OS configuration (Java 17, API 30+)
+├── test-ui-audit.js                             # Virtual DOM & EN/ES string parity audit script
+├── gradle/wrapper/                              # Gradle 8.4 wrapper distribution
 └── settings.gradle
 ```
 

@@ -1,16 +1,22 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Theme.MarpacBridge" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Primary brand color. -->
-        <item name="colorPrimary">@color/primary_neon</item>
-        <item name="colorPrimaryVariant">@color/primary_neon</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <!-- Secondary brand color. -->
-        <item name="colorSecondary">@color/accent_neon</item>
-        <item name="colorSecondaryVariant">@color/accent_neon</item>
-        <item name="colorOnSecondary">@color/bg_dark</item>
-        <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:windowBackground">@color/bg_dark</item>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MarpacBridge" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/mp_accent</item>
+        <item name="colorOnPrimary">@color/mp_on_accent</item>
+        <item name="colorSurface">@color/mp_surface</item>
+        <item name="colorOnSurface">@color/mp_text_primary</item>
+        <item name="android:colorBackground">@color/mp_bg</item>
+        <item name="android:statusBarColor">@color/mp_bg</item>
+        <item name="android:navigationBarColor">@color/mp_bg</item>
+    </style>
+
+    <style name="Theme.MarpacBridge.Translucent" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
     </style>
 </resources>

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.wear.widget.SwipeDismissFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wearSwipeRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wear_bg">
+
+    <ScrollView
+        android:id="@+id/wearMainScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="36dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- SCREEN MAIN -->
+            <LinearLayout
+                android:id="@+id/wearScreenMain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvWearDeviceName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="@color/wear_accent"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvWearSummary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/wear_power_off"
+                    android:textColor="@color/wear_sub"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnWearPowerToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:text="@string/wear_power_off"
+                    android:textAllCaps="false"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnWearVolDown"
+                        android:layout_width="48dp"
+                        android:layout_height="42dp"
+                        android:backgroundTint="@color/wear_surface"
+                        android:text="@string/wear_spd_down"
+                        android:textColor="@color/wear_text"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tvWearVolume"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="@string/wear_spd_fmt"
+                        android:textColor="@color/wear_text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnWearVolUp"
+                        android:layout_width="48dp"
+                        android:layout_height="42dp"
+                        android:backgroundTint="@color/wear_surface"
+                        android:text="@string/wear_spd_up"
+                        android:textColor="@color/wear_text"
+                        android:textSize="16sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnWearNavSchedules"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/wear_surface"
+                    android:text="@string/wear_nav_schedules"
+                    android:textAllCaps="false"
+                    android:textColor="@color/wear_text"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnWearSyncTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/wear_surface"
+                    android:text="@string/wear_sync_time"
+                    android:textAllCaps="false"
+                    android:textColor="@color/wear_sub"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- SCREEN SCHEDULES (TOGGLE ONLY) -->
+            <LinearLayout
+                android:id="@+id/wearScreenSchedules"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/wear_schedules_title"
+                    android:textColor="@color/wear_accent"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/llWearSchedulesList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <Button
+                    android:id="@+id/btnWearBackFromSchedules"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/wear_surface"
+                    android:text="@string/wear_back"
+                    android:textAllCaps="false"
+                    android:textColor="@color/wear_sub"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</androidx.wear.widget.SwipeDismissFrameLayout>

@@ -336,16 +336,7 @@ public class BLEService extends Service {
     }
 
     private void notifyStateChange() {
-        SharedPreferences prefs = getSharedPreferences("MarpacBridgePrefs", MODE_PRIVATE);
-        int curPower = prefs.getInt("last_power_state", 0);
-        int curVol = prefs.getInt("last_volume", 5);
-        String timeStr = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-        Intent intent = new Intent("com.nitsu.marpacbridge.ACTION_STATE_CHANGED");
-        intent.putExtra("power", curPower);
-        intent.putExtra("power_text", curPower == 1 ? "ON" : "OFF");
-        intent.putExtra("volume", curVol);
-        intent.putExtra("last_update", timeStr);
-        sendBroadcast(intent);
+        com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, false);
     }
 
     private synchronized void processQueue() {
@@ -503,12 +494,15 @@ public class BLEService extends Service {
                 String unitNum = response.replace("I,", "").replace("$", "").trim();
                 this.unitNumber = unitNum;
                 addLog("Resolved unit number in memory: " + unitNum);
-                
+                new com.nitsu.marpacbridge.data.MarpacPrefs(this).setUnitNumber(unitNum);
+
                 Intent intent = new Intent(ACTION_UNIT_NUMBER_FOUND);
                 intent.putExtra(EXTRA_UNIT_NUMBER, unitNum);
                 intent.setPackage(getPackageName());
                 sendBroadcast(intent);
-                
+
+                com.nitsu.marpacbridge.wear.WearDataLayerManager.syncStateAsync(this);
+
                 // Resume processing queue now that we have the resolved ID!
                 serviceHandler.post(this::processQueue);
             }
@@ -648,7 +642,8 @@ public class BLEService extends Service {
                 if (firstCmd != null && !firstCmd.startsWith("i") && !firstCmd.startsWith("T")) {
                     LocalTime time = LocalTime.now();
                     int dayOfWeek = LocalDate.now().getDayOfWeek().getValue();
-                    String syncCmd = String.format("T,%s,%s,%d$", unitNumber, time.format(DateTimeFormatter.ofPattern("HHmm")), dayOfWeek);
+                    int yogasleepDay = (dayOfWeek == 7) ? 1 : (dayOfWeek + 1);
+                    String syncCmd = String.format("T,%s,%s,%d$", unitNumber, time.format(DateTimeFormatter.ofPattern("HHmm")), yogasleepDay);
                     addLog("Auto-inserting clock sync command: " + syncCmd);
                     ((LinkedList<String>) commandQueue).addFirst(syncCmd);
                 }

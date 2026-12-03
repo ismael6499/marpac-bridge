@@ -34,11 +34,12 @@ jobs:
         working-directory: MarpacBridgeApp
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Prepare APK Artifact
+      - name: Prepare APK Artifacts
         run: |
           mkdir -p release-output
-          TAG_NAME="${GITHUB_REF_NAME:-v1.0.0}"
+          TAG_NAME="${GITHUB_REF_NAME:-v1.1.0}"
           cp MarpacBridgeApp/app/build/outputs/apk/debug/app-debug.apk "release-output/MarpacBridge-${TAG_NAME}.apk"
+          cp MarpacBridgeApp/wear/build/outputs/apk/debug/wear-debug.apk "release-output/MarpacBridgeWear-${TAG_NAME}.apk"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

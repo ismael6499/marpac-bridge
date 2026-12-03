@@ -1,3 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Marpac Bridge</string>
+    <string name="app_subtitle">Yogasleep BLE &amp; Watch Controller</string>
+    <string name="default_device_name">Yogasleep Dohm</string>
+    <string name="default_mac">00:22:A3:05:49:33</string>
+    <string name="default_vol_num">05</string>
+    <string name="status_badge_default">·</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="cd_back">Back</string>
+    <string name="cd_device_setup">BLE Setup &amp; Logs</string>
+    <string name="cd_schedules">Schedules</string>
+    <string name="cd_shortcuts">Shortcuts</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_machine_graphic">Noise machine graphic</string>
+    <string name="cd_pair_help">Pairing help</string>
+    <string name="title_device">BLE Setup &amp; Logs</string>
+    <string name="title_schedules">Schedules</string>
+    <string name="title_shortcuts">Home Shortcuts</string>
+    <string name="title_settings">Settings</string>
+
+    <!-- Warnings & Readiness -->
+    <string name="ble_warning_bt_off">Bluetooth is turned off. Turn it on to control your noise machine.</string>
+    <string name="ble_warning_permission">Bluetooth permissions are required to scan and connect.</string>
+    <string name="ble_warning_action">Enable</string>
+    <string name="pair_warning_desc">Query the unit number once to link your sound machine.</string>
+    <string name="pair_warning_action">Setup</string>
+    <string name="err_bluetooth_off">Turn on Bluetooth first</string>
+    <string name="err_permission_denied">Bluetooth permission denied</string>
+    <string name="err_no_mac">Configure MAC address first</string>
+
+    <!-- Hero & Remote -->
+    <string name="hero_query">Query</string>
+    <string name="hero_sync">Sync</string>
+    <string name="hero_toggle">Toggle</string>
+    <string name="hero_logs">Logs</string>
+    <string name="hero_status_on">ON • Speed %1$02d</string>
+    <string name="hero_status_off">OFF • Speed %1$02d</string>
+    <string name="last_update_placeholder">Last update: --:--</string>
+    <string name="last_update_fmt">Last update: %1$s</string>
+    <string name="subtitle_unit_fmt">Unit #%1$s</string>
+    <string name="subtitle_not_paired">Tap Bluetooth icon to pair</string>
+
+    <string name="section_machine">Noise Machine</string>
+    <string name="btn_on">ON</string>
+    <string name="btn_off">OFF</string>
+    <string name="label_speed">Speed</string>
+    <string name="speed_down">-</string>
+    <string name="speed_up">+</string>
+    <string name="preset_low">Low (2)</string>
+    <string name="preset_med">Med (5)</string>
+    <string name="preset_high">High (8)</string>
+    <string name="preset_max">Max (10)</string>
+    <string name="row_sync_clock">Synchronize Machine Clock</string>
+    <string name="row_sync_now">Sync now</string>
+
+    <string name="schedules_summary_none">Tap to manage</string>
+    <string name="schedules_summary_fmt">%1$d active / %2$d total</string>
+    <string name="shortcuts_entry_hint">Pin toggle buttons</string>
+
+    <!-- Pairing & Dialogs -->
+    <string name="pair_dialog_title">Pair Your Device</string>
+    <string name="pair_dialog_msg">Hold the physical power button on your Yogasleep machine for 5 seconds to enter pairing mode, then tap Continue.</string>
+    <string name="btn_continue">Continue</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_ok">OK</string>
+    <string name="disconnect_title">Disconnect</string>
+    <string name="disconnect_msg">Disconnect the active BLE session from the device?</string>
+    <string name="forget_title">Forget Device</string>
+    <string name="forget_msg">This will unpair the device and clear its saved Unit Number. You will need to pair again. Continue?</string>
+    <string name="toast_forgotten">Device forgotten and unpaired</string>
+    <string name="toast_unit_saved">Unit Number saved: %1$s</string>
+    <string name="toast_found_device">Found device: %1$s</string>
+    <string name="toast_bt_required">Bluetooth/Location permissions are required for scanning</string>
+    <string name="toast_logs_copied">Logs copied to clipboard</string>
+
+    <!-- Device & BLE Screen -->
+    <string name="device_ble_section">BLE Device &amp; Pairing</string>
+    <string name="hint_mac_address">BLE MAC Address</string>
+    <string name="btn_scan">Scan</string>
+    <string name="btn_scanning">Scanning…</string>
+    <string name="btn_query_unit">Query Unit</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_forget">Forget Device</string>
+    <string name="label_unit_number">Unit Number</string>
+    <string name="unit_not_queried">Not Queried</string>
+    <string name="logs_title">BLE System Logs</string>
+    <string name="logs_init">App initialized.\n</string>
+    <string name="btn_copy_logs">Copy Logs</string>
+    <string name="btn_clear_logs">Clear</string>
+
+    <!-- Shortcuts Screen -->
+    <string name="shortcuts_hint">Tap any action to pin a 1x1 quick toggle or speed button to your Home Screen.</string>
+    <string name="shortcut_open_app_opt">Open app after running</string>
+    <string name="shortcut_pin_action">Pin</string>
+    <string name="shortcut_pin_requested">Shortcut sent to launcher</string>
+    <string name="shortcut_not_supported">Launcher does not support pinned shortcuts</string>
+    <string name="sc_power_toggle">Toggle Noise Machine</string>
+    <string name="sc_power_on">Noise Machine ON</string>
+    <string name="sc_power_off">Noise Machine OFF</string>
+    <string name="sc_vol_up">Speed / Volume +1</string>
+    <string name="sc_vol_down">Speed / Volume -1</string>
+    <string name="sc_vol_1">Speed Level 1</string>
+    <string name="sc_vol_2">Speed Level 2</string>
+    <string name="sc_vol_3">Speed Level 3</string>
+    <string name="sc_vol_4">Speed Level 4</string>
+    <string name="sc_vol_5">Speed Level 5</string>
+    <string name="sc_vol_6">Speed Level 6</string>
+    <string name="sc_vol_7">Speed Level 7</string>
+    <string name="sc_vol_8">Speed Level 8</string>
+    <string name="sc_vol_9">Speed Level 9</string>
+    <string name="sc_vol_10">Speed Level 10</string>
+    <string name="sc_sync_time">Synchronize Clock</string>
+    <string name="sc_feedback_on">Noise Machine: ON</string>
+    <string name="sc_feedback_off">Noise Machine: OFF</string>
+    <string name="sc_feedback_vol">Noise Speed: %1$02d</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_device_section">Device &amp; Watch Sync</string>
+    <string name="device_name_hint">Device name (shown on phone &amp; watch)</string>
+    <string name="settings_save_name">Save Name</string>
+    <string name="settings_name_saved">Device name updated</string>
+    <string name="settings_sync_wear">Sync State to Watch</string>
+    <string name="settings_wear_synced">Sync requested to Watch</string>
+    <string name="settings_app_section">Appearance &amp; Language</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_system">System</string>
+    <string name="language_label">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_en">English</string>
+    <string name="lang_es">Español</string>
+    <string name="settings_tools_section">BLE Setup &amp; Automation API</string>
+    <string name="btn_open_ble_setup">Open BLE Setup &amp; Logs</string>
+    <string name="btn_api_docs">Tasker &amp; Intents API Docs</string>
+
+    <!-- Schedules -->
+    <string name="schedules_hint">Hardware slots (up to 3) store plans directly on the machine. Local alarms run on your phone with optional conditions.</string>
+    <string name="schedules_empty">No scheduled plans yet. Tap Add Plan to create one.</string>
+    <string name="schedule_add">+ Add Plan</string>
+    <string name="schedule_edit">Edit Plan</string>
+    <string name="schedule_add_title">Add Schedule Plan</string>
+    <string name="schedule_edit_title">Edit Schedule Plan</string>
+    <string name="schedule_delete">Delete</string>
+    <string name="schedule_delete_title">Delete Plan</string>
+    <string name="schedule_delete_msg">Delete this scheduled plan?</string>
+    <string name="schedule_default_time">22:00 → 07:00</string>
+    <string name="schedule_default_meta">Every day • Vol 05</string>
+    <string name="schedule_type_hw_short">Hardware</string>
+    <string name="schedule_type_local_short">Phone</string>
+    <string name="schedule_mode_label">Plan Mode</string>
+    <string name="schedule_mode_hw">Hardware Slot</string>
+    <string name="schedule_mode_local">Local Alarm</string>
+    <string name="schedule_turn_on">Turn ON</string>
+    <string name="schedule_turn_off">Turn OFF</string>
+    <string name="schedule_time_on">Time ON:</string>
+    <string name="schedule_time_off">Time OFF:</string>
+    <string name="schedule_vol_range">Volume / Speed (1–10):</string>
+    <string name="schedule_on_conditions">Conditions to turn ON:</string>
+    <string name="schedule_off_conditions">Conditions to turn OFF:</string>
+    <string name="schedule_add_on_cond">+ Add ON Condition</string>
+    <string name="schedule_add_off_cond">+ Add OFF Condition</string>
+    <string name="schedule_repeat_on">Repeat on:</string>
+    <string name="schedule_exact_alarm_warning">Exact alarm permission is recommended so local schedules fire on time with the screen off.</string>
+    <string name="schedule_err_on_off">Enable at least ON or OFF</string>
+    <string name="schedule_err_days">Select at least one day</string>
+    <string name="schedule_err_hw_limit">Maximum 3 hardware slots supported by Yogasleep memory</string>
+    <string name="schedule_saved">Plan saved</string>
+    <string name="schedule_save_err">Error saving plan</string>
+    <string name="schedule_load_err">Error loading schedules</string>
+    <string name="schedule_cond_if">If:</string>
+    <string name="schedule_cond_paren">Paren:</string>
+    <string name="schedule_cond_logic">Logic:</string>
+    <string name="cond_var_volume">Volume</string>
+    <string name="cond_var_power">Power</string>
+    <string name="day_sun">Sun</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_every_day">Every day</string>
+    <string name="day_weekdays">Mon–Fri</string>
+
+    <!-- Tasker & Pairing Help Docs -->
+    <string name="api_docs_title">Tasker &amp; Automation Guide</string>
+    <string name="api_docs_body">Action: com.nitsu.marpacbridge.ACTION_CONTROL\nPackage: com.nitsu.marpacbridge\nTarget: Broadcast Receiver\nState Broadcast: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nCommands (extra \"command\"):\n• power_toggle (or toggle)\n• power_on (optional extra \"value\" = 1..10)\n• power_off\n• power (with int extra \"state\": 1 or 0, optional \"level\": 1..10)\n• volume / level (with extra \"level\" or \"value\": 1..10)\n• volume_up / volume_down\n• sync_time\n• schedule_toggle (extra \"value\" = plan ID)\n• get_state (replies on ACTION_STATE_RESPONSE)\n\nADB Test:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
+    <string name="pair_help_title">Pairing &amp; Setup</string>
+    <string name="pair_help_body">1. Open BLE Setup &amp; Logs (Bluetooth icon in top-left) and tap Scan to find your Yogasleep/Dohm device.\n2. Hold the physical power button on the machine for 5 seconds until it enters pairing mode.\n3. Tap Query Unit to fetch and save the hardware Unit Number.\n4. Once paired, you can use the phone app, Home Screen shortcuts, Quick Settings tile, Tasker intents, and Galaxy Watch app.</string>
 </resources>

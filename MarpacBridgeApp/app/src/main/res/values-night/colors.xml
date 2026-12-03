@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mp_bg">#0D1217</color>
+    <color name="mp_surface">#161E26</color>
+    <color name="mp_surface_alt">#1F2935</color>
+    <color name="mp_stroke">#2A3746</color>
+    <color name="mp_text_primary">#F1F5F9</color>
+    <color name="mp_text_secondary">#94A3B8</color>
+    <color name="mp_accent">#10C3A6</color>
+    <color name="mp_accent_soft">#123C38</color>
+    <color name="mp_on_accent">#06201C</color>
+    <color name="mp_danger">#F87171</color>
+    <color name="mp_danger_soft">#3B1C20</color>
+    <color name="mp_amber">#FBBF24</color>
+    <color name="mp_amber_soft">#3B2E12</color>
+    <color name="mp_hero_off">#334155</color>
+    <color name="mp_hero_on">#38BDF8</color>
+    <color name="mp_log_bg">#0A0E12</color>
+    <color name="mp_log_text">#34D399</color>
+</resources>

@@ -1,15 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="mp_bg">#F3F5F8</color>
+    <color name="mp_surface">#FFFFFF</color>
+    <color name="mp_surface_alt">#EDF1F5</color>
+    <color name="mp_stroke">#DCE3EC</color>
+    <color name="mp_text_primary">#18202A</color>
+    <color name="mp_text_secondary">#5E6C7B</color>
+    <color name="mp_accent">#10C3A6</color>
+    <color name="mp_accent_soft">#D9F7F1</color>
+    <color name="mp_on_accent">#FFFFFF</color>
+    <color name="mp_danger">#E53935</color>
+    <color name="mp_danger_soft">#FDECEC</color>
+    <color name="mp_amber">#F59E0B</color>
+    <color name="mp_amber_soft">#FEF3C7</color>
+    <color name="mp_hero_off">#CBD5E1</color>
+    <color name="mp_hero_on">#38BDF8</color>
+    <color name="mp_log_bg">#E2E8F0</color>
+    <color name="mp_log_text">#0F766E</color>
+
+    <!-- Compatibility aliases -->
     <color name="black">#000000</color>
     <color name="white">#FFFFFF</color>
-    
-    <!-- Custom Dark Palette -->
-    <color name="bg_dark">#121214</color>
-    <color name="card_dark">#1C1C1F</color>
-    <color name="primary_neon">#6366F1</color> <!-- Indigo -->
-    <color name="accent_neon">#06B6D4</color> <!-- Cyan -->
-    <color name="text_muted">#9CA3AF</color>
-    <color name="text_bright">#F3F4F6</color>
-    <color name="green_neon">#10B981</color> <!-- Emerald -->
-    <color name="red_neon">#EF4444</color> <!-- Red -->
+    <color name="bg_dark">@color/mp_bg</color>
+    <color name="card_dark">@color/mp_surface</color>
+    <color name="primary_neon">@color/mp_accent</color>
+    <color name="accent_neon">@color/mp_accent</color>
+    <color name="text_muted">@color/mp_text_secondary</color>
+    <color name="text_bright">@color/mp_text_primary</color>
+    <color name="green_neon">@color/mp_accent</color>
+    <color name="red_neon">@color/mp_danger</color>
 </resources>
