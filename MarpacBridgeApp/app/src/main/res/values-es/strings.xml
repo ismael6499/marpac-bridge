@@ -39,6 +39,15 @@
     <string name="hero_status_off">APAGADO • Vel %1$02d</string>
     <string name="last_update_placeholder">Último registro: --:--</string>
     <string name="last_update_fmt">Último registro: %1$s</string>
+    <string name="cmd_status_sending">Enviando por BLE…</string>
+    <string name="cmd_status_delivered_fmt">Recibido ✓ • %1$s</string>
+    <string name="cmd_status_failed_range">Sin respuesta (fuera de alcance) ✗</string>
+    <string name="cmd_status_failed_bt">Falló: Bluetooth apagado ✗</string>
+    <string name="cmd_status_failed_perm">Falló: falta permiso Bluetooth ✗</string>
+    <string name="cmd_status_failed_mac">Falló: MAC sin configurar ✗</string>
+    <string name="cmd_status_failed_write">Falló el envío BLE ✗</string>
+    <string name="toast_cmd_failed_range">El ventilador no respondió (fuera de alcance)</string>
+    <string name="toast_cmd_failed_write">Falló el envío por Bluetooth</string>
     <string name="subtitle_unit_fmt">Unidad #%1$s</string>
     <string name="subtitle_not_paired">Tocá el ícono Bluetooth para vincular</string>
 
@@ -54,6 +63,28 @@
     <string name="preset_max">Máx (10)</string>
     <string name="row_sync_clock">Sincronizar reloj del equipo</string>
     <string name="row_sync_now">Sincronizar</string>
+    <string name="label_timer">Temporizador</string>
+    <string name="timer_off">Apagado</string>
+    <string name="timer_cancel_short">Cancelar</string>
+    <string name="timer_dialog_title">Temporizador</string>
+    <string name="timer_action_label">Al finalizar el tiempo</string>
+    <string name="timer_action_off">Apagar (OFF)</string>
+    <string name="timer_action_on">Encender (ON)</string>
+    <string name="timer_30m">30 min (%1$s)</string>
+    <string name="timer_60m">60 min (%1$s)</string>
+    <string name="timer_90m">90 min (%1$s)</string>
+    <string name="timer_preset_fmt">%1$d min\n(%2$s)</string>
+    <string name="timer_custom">Personalizado (min)</string>
+    <string name="timer_custom_start">Iniciar</string>
+    <string name="timer_custom_title">Temporizador personalizado</string>
+    <string name="timer_custom_hint">Minutos (1–1440)</string>
+    <string name="timer_custom_preview_fmt">Se activa a las %1$s</string>
+    <string name="timer_custom_invalid">Ingresá entre 1 y 1440 minutos</string>
+    <string name="timer_status_off_fmt">OFF en %1$s (%2$s)</string>
+    <string name="timer_status_on_fmt">ON en %1$s (%2$s)</string>
+    <string name="timer_cancel">Cancelar Temporizador</string>
+    <string name="timer_started_toast">Timer activado: %1$s</string>
+    <string name="timer_cancelled_toast">Timer cancelado</string>
 
     <string name="schedules_summary_none">Tocar para gestionar</string>
     <string name="schedules_summary_fmt">%1$d activos / %2$d total</string>
@@ -113,7 +144,11 @@
     <string name="sc_vol_9">Velocidad Nivel 9</string>
     <string name="sc_vol_10">Velocidad Nivel 10</string>
     <string name="sc_sync_time">Sincronizar Reloj</string>
-    <string name="sc_feedback_on">Máquina: ENCENDIDA</string>
+    <string name="sc_timer_30_off">Timer 30m (OFF)</string>
+    <string name="sc_timer_60_off">Timer 60m (OFF)</string>
+    <string name="sc_timer_90_off">Timer 90m (OFF)</string>
+    <string name="sc_timer_cancel">Cancelar Timer</string>
+    <string name="sc_feedback_on">Máquina: ENCENDIDA • Vel %1$02d</string>
     <string name="sc_feedback_off">Máquina: APAGADA</string>
     <string name="sc_feedback_vol">Velocidad: %1$02d</string>
 
@@ -124,6 +159,13 @@
     <string name="settings_name_saved">Nombre actualizado</string>
     <string name="settings_sync_wear">Sincronizar con el Reloj</string>
     <string name="settings_wear_synced">Sincronización enviada al reloj</string>
+    <string name="settings_timer_presets_section">Presets de Temporizador (Celular y Reloj)</string>
+    <string name="settings_timer_presets_hint">Agregá, editá, quitá o arrastrá desde el ícono / manteniendo presionado para reordenar (1–1440 min).</string>
+    <string name="cd_drag_reorder">Arrastrar para reordenar</string>
+    <string name="settings_add_preset">+ Agregar Preset</string>
+    <string name="settings_preset_unit_min">min</string>
+    <string name="settings_save_presets">Guardar Presets</string>
+    <string name="settings_presets_saved">Presets guardados y sincronizados</string>
     <string name="settings_app_section">Apariencia e Idioma</string>
     <string name="theme_label">Tema</string>
     <string name="theme_dark">Oscuro</string>
@@ -159,10 +201,14 @@
     <string name="schedule_time_on">Hora ON:</string>
     <string name="schedule_time_off">Hora OFF:</string>
     <string name="schedule_vol_range">Volumen / Velocidad (1–10):</string>
+    <string name="schedule_set_volume">Fijar velocidad al encender</string>
+    <string name="schedule_keep_speed">Mantener vel.</string>
+    <string name="schedule_hw_cond_hint">Cambiá a Alarma Local para agregar condiciones de Estado (ON/OFF), Velocidad o Timer.</string>
     <string name="schedule_on_conditions">Condiciones para encender:</string>
     <string name="schedule_off_conditions">Condiciones para apagar:</string>
-    <string name="schedule_add_on_cond">+ Agregar Condición ON</string>
-    <string name="schedule_add_off_cond">+ Agregar Condición OFF</string>
+    <string name="schedule_add_cond_power">+ Estado</string>
+    <string name="schedule_add_cond_speed">+ Velocidad</string>
+    <string name="schedule_add_cond_timer">+ Timer</string>
     <string name="schedule_repeat_on">Repetir los días:</string>
     <string name="schedule_exact_alarm_warning">Se recomienda el permiso de alarmas exactas para que los planes locales se ejecuten a tiempo.</string>
     <string name="schedule_err_on_off">Activá al menos ON u OFF</string>
@@ -172,10 +218,14 @@
     <string name="schedule_save_err">Error al guardar el plan</string>
     <string name="schedule_load_err">Error al cargar horarios</string>
     <string name="schedule_cond_if">Si:</string>
-    <string name="schedule_cond_paren">Parén:</string>
-    <string name="schedule_cond_logic">Conector:</string>
-    <string name="cond_var_volume">Volumen</string>
-    <string name="cond_var_power">Encendido</string>
+    <string name="schedule_cond_and">AND</string>
+    <string name="schedule_cond_or">OR</string>
+    <string name="schedule_cond_paren_mismatch">(paréntesis sin cerrar)</string>
+    <string name="cond_var_volume">Velocidad</string>
+    <string name="cond_var_power">Estado</string>
+    <string name="cond_var_timer">Timer</string>
+    <string name="cond_timer_active">Activo</string>
+    <string name="cond_timer_inactive">Inactivo</string>
     <string name="day_sun">Dom</string>
     <string name="day_mon">Lun</string>
     <string name="day_tue">Mar</string>
@@ -188,7 +238,7 @@
 
     <!-- Tasker & Pairing Help Docs -->
     <string name="api_docs_title">Guía de Tasker y Automatización</string>
-    <string name="api_docs_body">Acción: com.nitsu.marpacbridge.ACTION_CONTROL\nPaquete: com.nitsu.marpacbridge\nDestino: Broadcast Receiver\nBroadcast de estado: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nComandos (extra \"command\"):\n• power_toggle (o toggle)\n• power_on (extra opcional \"value\" = 1..10)\n• power_off\n• power (con int extra \"state\": 1 o 0, opcional \"level\": 1..10)\n• volume / level (con extra \"level\" o \"value\": 1..10)\n• volume_up / volume_down\n• sync_time\n• schedule_toggle (extra \"value\" = ID del plan)\n• get_state (responde en ACTION_STATE_RESPONSE)\n\nPrueba ADB:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
+    <string name="api_docs_body">Acción: com.nitsu.marpacbridge.ACTION_CONTROL\nPaquete: com.nitsu.marpacbridge\nDestino: Broadcast Receiver\nBroadcast de estado: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nComandos (extra \"command\"):\n• power_toggle (o toggle)\n• power_on (extra opcional \"value\" = 1..10)\n• power_off\n• power (con int extra \"state\": 1 o 0, opcional \"level\": 1..10)\n• volume / level (con extra \"level\" o \"value\": 1..10)\n• volume_up / volume_down\n• timer_set (extra \"value\" = \"off:30\", \"on:60\", etc.)\n• timer_cancel\n• sync_time\n• schedule_toggle (extra \"value\" = ID del plan)\n• get_state (responde en ACTION_STATE_RESPONSE)\n\nPrueba ADB:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
     <string name="pair_help_title">Emparejamiento y Configuración</string>
     <string name="pair_help_body">1. Abrí Configuración BLE y Logs (ícono Bluetooth arriba a la izquierda) y tocá Escanear.\n2. Mantené presionado el botón físico de encendido en la máquina por 5 segundos para modo pairing.\n3. Tocá Consultar ID para guardar el Unit Number.\n4. Una vez vinculado, podés usar la app, accesos en pantalla de inicio, Quick Settings tile, Tasker y la app del reloj.</string>
 </resources>

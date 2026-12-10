@@ -39,6 +39,15 @@
     <string name="hero_status_off">OFF • Speed %1$02d</string>
     <string name="last_update_placeholder">Last update: --:--</string>
     <string name="last_update_fmt">Last update: %1$s</string>
+    <string name="cmd_status_sending">Sending via BLE…</string>
+    <string name="cmd_status_delivered_fmt">Delivered ✓ • %1$s</string>
+    <string name="cmd_status_failed_range">No response (out of range) ✗</string>
+    <string name="cmd_status_failed_bt">Failed: Bluetooth is off ✗</string>
+    <string name="cmd_status_failed_perm">Failed: Bluetooth permission needed ✗</string>
+    <string name="cmd_status_failed_mac">Failed: MAC not configured ✗</string>
+    <string name="cmd_status_failed_write">Command failed (write error) ✗</string>
+    <string name="toast_cmd_failed_range">Fan did not respond (out of range)</string>
+    <string name="toast_cmd_failed_write">BLE command write failed</string>
     <string name="subtitle_unit_fmt">Unit #%1$s</string>
     <string name="subtitle_not_paired">Tap Bluetooth icon to pair</string>
 
@@ -54,6 +63,28 @@
     <string name="preset_max">Max (10)</string>
     <string name="row_sync_clock">Synchronize Machine Clock</string>
     <string name="row_sync_now">Sync now</string>
+    <string name="label_timer">Timer</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_cancel_short">Cancel</string>
+    <string name="timer_dialog_title">Countdown Timer</string>
+    <string name="timer_action_label">When timer finishes</string>
+    <string name="timer_action_off">Turn OFF</string>
+    <string name="timer_action_on">Turn ON</string>
+    <string name="timer_30m">30 min (%1$s)</string>
+    <string name="timer_60m">60 min (%1$s)</string>
+    <string name="timer_90m">90 min (%1$s)</string>
+    <string name="timer_preset_fmt">%1$d min\n(%2$s)</string>
+    <string name="timer_custom">Custom (minutes)</string>
+    <string name="timer_custom_start">Start</string>
+    <string name="timer_custom_title">Custom Timer (Minutes)</string>
+    <string name="timer_custom_hint">Minutes (1–1440)</string>
+    <string name="timer_custom_preview_fmt">Triggers at %1$s</string>
+    <string name="timer_custom_invalid">Enter between 1 and 1440 minutes</string>
+    <string name="timer_status_off_fmt">OFF in %1$s (%2$s)</string>
+    <string name="timer_status_on_fmt">ON in %1$s (%2$s)</string>
+    <string name="timer_cancel">Cancel Timer</string>
+    <string name="timer_started_toast">Timer set: %1$s</string>
+    <string name="timer_cancelled_toast">Timer cancelled</string>
 
     <string name="schedules_summary_none">Tap to manage</string>
     <string name="schedules_summary_fmt">%1$d active / %2$d total</string>
@@ -113,7 +144,11 @@
     <string name="sc_vol_9">Speed Level 9</string>
     <string name="sc_vol_10">Speed Level 10</string>
     <string name="sc_sync_time">Synchronize Clock</string>
-    <string name="sc_feedback_on">Noise Machine: ON</string>
+    <string name="sc_timer_30_off">Timer 30m (OFF)</string>
+    <string name="sc_timer_60_off">Timer 60m (OFF)</string>
+    <string name="sc_timer_90_off">Timer 90m (OFF)</string>
+    <string name="sc_timer_cancel">Cancel Timer</string>
+    <string name="sc_feedback_on">Noise Machine: ON • Speed %1$02d</string>
     <string name="sc_feedback_off">Noise Machine: OFF</string>
     <string name="sc_feedback_vol">Noise Speed: %1$02d</string>
 
@@ -124,6 +159,13 @@
     <string name="settings_name_saved">Device name updated</string>
     <string name="settings_sync_wear">Sync State to Watch</string>
     <string name="settings_wear_synced">Sync requested to Watch</string>
+    <string name="settings_timer_presets_section">Timer Presets (Phone &amp; Watch)</string>
+    <string name="settings_timer_presets_hint">Add, edit, remove, or drag the handle / long-press to reorder (1–1440 min).</string>
+    <string name="cd_drag_reorder">Drag to reorder</string>
+    <string name="settings_add_preset">+ Add Preset</string>
+    <string name="settings_preset_unit_min">min</string>
+    <string name="settings_save_presets">Save Presets</string>
+    <string name="settings_presets_saved">Timer presets saved &amp; synced</string>
     <string name="settings_app_section">Appearance &amp; Language</string>
     <string name="theme_label">Theme</string>
     <string name="theme_dark">Dark</string>
@@ -159,10 +201,14 @@
     <string name="schedule_time_on">Time ON:</string>
     <string name="schedule_time_off">Time OFF:</string>
     <string name="schedule_vol_range">Volume / Speed (1–10):</string>
+    <string name="schedule_set_volume">Set speed when turning ON</string>
+    <string name="schedule_keep_speed">Keep speed</string>
+    <string name="schedule_hw_cond_hint">Switch to Local Alarm to add Power (ON/OFF), Speed, or Timer conditions.</string>
     <string name="schedule_on_conditions">Conditions to turn ON:</string>
     <string name="schedule_off_conditions">Conditions to turn OFF:</string>
-    <string name="schedule_add_on_cond">+ Add ON Condition</string>
-    <string name="schedule_add_off_cond">+ Add OFF Condition</string>
+    <string name="schedule_add_cond_power">+ Power</string>
+    <string name="schedule_add_cond_speed">+ Speed</string>
+    <string name="schedule_add_cond_timer">+ Timer</string>
     <string name="schedule_repeat_on">Repeat on:</string>
     <string name="schedule_exact_alarm_warning">Exact alarm permission is recommended so local schedules fire on time with the screen off.</string>
     <string name="schedule_err_on_off">Enable at least ON or OFF</string>
@@ -172,10 +218,14 @@
     <string name="schedule_save_err">Error saving plan</string>
     <string name="schedule_load_err">Error loading schedules</string>
     <string name="schedule_cond_if">If:</string>
-    <string name="schedule_cond_paren">Paren:</string>
-    <string name="schedule_cond_logic">Logic:</string>
-    <string name="cond_var_volume">Volume</string>
+    <string name="schedule_cond_and">AND</string>
+    <string name="schedule_cond_or">OR</string>
+    <string name="schedule_cond_paren_mismatch">(unclosed parentheses)</string>
+    <string name="cond_var_volume">Speed</string>
     <string name="cond_var_power">Power</string>
+    <string name="cond_var_timer">Timer</string>
+    <string name="cond_timer_active">Active</string>
+    <string name="cond_timer_inactive">Inactive</string>
     <string name="day_sun">Sun</string>
     <string name="day_mon">Mon</string>
     <string name="day_tue">Tue</string>
@@ -188,7 +238,7 @@
 
     <!-- Tasker & Pairing Help Docs -->
     <string name="api_docs_title">Tasker &amp; Automation Guide</string>
-    <string name="api_docs_body">Action: com.nitsu.marpacbridge.ACTION_CONTROL\nPackage: com.nitsu.marpacbridge\nTarget: Broadcast Receiver\nState Broadcast: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nCommands (extra \"command\"):\n• power_toggle (or toggle)\n• power_on (optional extra \"value\" = 1..10)\n• power_off\n• power (with int extra \"state\": 1 or 0, optional \"level\": 1..10)\n• volume / level (with extra \"level\" or \"value\": 1..10)\n• volume_up / volume_down\n• sync_time\n• schedule_toggle (extra \"value\" = plan ID)\n• get_state (replies on ACTION_STATE_RESPONSE)\n\nADB Test:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
+    <string name="api_docs_body">Action: com.nitsu.marpacbridge.ACTION_CONTROL\nPackage: com.nitsu.marpacbridge\nTarget: Broadcast Receiver\nState Broadcast: com.nitsu.marpacbridge.ACTION_STATE_CHANGED\n\nCommands (extra \"command\"):\n• power_toggle (or toggle)\n• power_on (optional extra \"value\" = 1..10)\n• power_off\n• power (with int extra \"state\": 1 or 0, optional \"level\": 1..10)\n• volume / level (with extra \"level\" or \"value\": 1..10)\n• volume_up / volume_down\n• timer_set (extra \"value\" = \"off:30\", \"on:60\", etc.)\n• timer_cancel\n• sync_time\n• schedule_toggle (extra \"value\" = plan ID)\n• get_state (replies on ACTION_STATE_RESPONSE)\n\nADB Test:\nadb shell am broadcast -a com.nitsu.marpacbridge.ACTION_CONTROL -n com.nitsu.marpacbridge/.MarpacReceiver --es command power_toggle</string>
     <string name="pair_help_title">Pairing &amp; Setup</string>
     <string name="pair_help_body">1. Open BLE Setup &amp; Logs (Bluetooth icon in top-left) and tap Scan to find your Yogasleep/Dohm device.\n2. Hold the physical power button on the machine for 5 seconds until it enters pairing mode.\n3. Tap Query Unit to fetch and save the hardware Unit Number.\n4. Once paired, you can use the phone app, Home Screen shortcuts, Quick Settings tile, Tasker intents, and Galaxy Watch app.</string>
 </resources>

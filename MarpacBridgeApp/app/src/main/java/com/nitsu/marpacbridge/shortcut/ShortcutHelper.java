@@ -60,6 +60,10 @@ public final class ShortcutHelper {
         list.add(new ShortcutPreset("vol_9", R.string.sc_vol_9, MarpacCommandDispatcher.CMD_VOLUME, "9", R.drawable.ic_shortcut_speed));
         list.add(new ShortcutPreset("vol_10", R.string.sc_vol_10, MarpacCommandDispatcher.CMD_VOLUME, "10", R.drawable.ic_shortcut_speed));
         list.add(new ShortcutPreset("sync_time", R.string.sc_sync_time, MarpacCommandDispatcher.CMD_SYNC_TIME, "", R.drawable.ic_shortcut_clock));
+        list.add(new ShortcutPreset("timer_30_off", R.string.sc_timer_30_off, MarpacCommandDispatcher.CMD_TIMER_SET, "off:30", R.drawable.ic_shortcut_timer));
+        list.add(new ShortcutPreset("timer_60_off", R.string.sc_timer_60_off, MarpacCommandDispatcher.CMD_TIMER_SET, "off:60", R.drawable.ic_shortcut_timer));
+        list.add(new ShortcutPreset("timer_90_off", R.string.sc_timer_90_off, MarpacCommandDispatcher.CMD_TIMER_SET, "off:90", R.drawable.ic_shortcut_timer));
+        list.add(new ShortcutPreset("timer_cancel", R.string.sc_timer_cancel, MarpacCommandDispatcher.CMD_TIMER_CANCEL, "", R.drawable.ic_shortcut_off));
         return list;
     }
 

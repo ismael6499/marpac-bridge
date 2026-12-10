@@ -39,24 +39,29 @@ public class ShortcutActionActivity extends Activity {
             } else {
                 MarpacCommandDispatcher.execute(this, command, value);
                 MarpacPrefs prefs = new MarpacPrefs(this);
-                if (MarpacCommandDispatcher.CMD_POWER_TOGGLE.equals(command)
-                        || MarpacCommandDispatcher.CMD_POWER_ON.equals(command)
-                        || MarpacCommandDispatcher.CMD_POWER_OFF.equals(command)) {
-                    Toast.makeText(
-                            this,
-                            prefs.isPowerOn() ? R.string.sc_feedback_on : R.string.sc_feedback_off,
-                            Toast.LENGTH_SHORT
-                    ).show();
-                } else if (MarpacCommandDispatcher.CMD_VOLUME.equals(command)
-                        || MarpacCommandDispatcher.CMD_VOLUME_UP.equals(command)
-                        || MarpacCommandDispatcher.CMD_VOLUME_DOWN.equals(command)) {
-                    Toast.makeText(
-                            this,
-                            getString(R.string.sc_feedback_vol, prefs.getVolume()),
-                            Toast.LENGTH_SHORT
-                    ).show();
-                } else if (MarpacCommandDispatcher.CMD_SYNC_TIME.equals(command)) {
-                    Toast.makeText(this, R.string.sc_sync_time, Toast.LENGTH_SHORT).show();
+                if (!MarpacPrefs.CMD_ERROR.equals(prefs.getCmdStatus())) {
+                    if (MarpacCommandDispatcher.CMD_POWER_TOGGLE.equals(command)
+                            || MarpacCommandDispatcher.CMD_POWER_ON.equals(command)
+                            || MarpacCommandDispatcher.CMD_POWER_OFF.equals(command)) {
+                        String feedback = prefs.isPowerOn()
+                                ? getString(R.string.sc_feedback_on, prefs.getVolume())
+                                : getString(R.string.sc_feedback_off);
+                        Toast.makeText(this, feedback, Toast.LENGTH_SHORT).show();
+                    } else if (MarpacCommandDispatcher.CMD_VOLUME.equals(command)
+                            || MarpacCommandDispatcher.CMD_VOLUME_UP.equals(command)
+                            || MarpacCommandDispatcher.CMD_VOLUME_DOWN.equals(command)) {
+                        Toast.makeText(
+                                this,
+                                getString(R.string.sc_feedback_vol, prefs.getVolume()),
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    } else if (MarpacCommandDispatcher.CMD_SYNC_TIME.equals(command)) {
+                        Toast.makeText(this, R.string.sc_sync_time, Toast.LENGTH_SHORT).show();
+                    } else if (MarpacCommandDispatcher.CMD_TIMER_SET.equals(command)) {
+                        Toast.makeText(this, getString(R.string.timer_started_toast, value), Toast.LENGTH_SHORT).show();
+                    } else if (MarpacCommandDispatcher.CMD_TIMER_CANCEL.equals(command)) {
+                        Toast.makeText(this, R.string.timer_cancelled_toast, Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
         }

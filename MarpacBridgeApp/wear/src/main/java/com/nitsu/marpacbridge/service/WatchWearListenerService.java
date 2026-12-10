@@ -46,7 +46,7 @@ public class WatchWearListenerService extends WearableListenerService {
 
     private void handleStateJson(String json) {
         if (json == null || json.isEmpty()) return;
-        new WatchPrefsManager(this).saveStateJson(json);
+        new WatchPrefsManager(this).saveStateFromPhone(json);
         Intent i = new Intent(ACTION_WEAR_STATE_UPDATED);
         i.setPackage(getPackageName());
         sendBroadcast(i);

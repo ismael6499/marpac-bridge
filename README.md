@@ -21,11 +21,11 @@ Designed for users seeking reliable control without proprietary cloud accounts, 
 
 ### 🎛️ Complete Device Management & Modern UI
 - Clean dark-first Material 3 interface with **Dark / Light / System** theme selector and **English / Spanish** in-app language switcher (`System | English | Español`).
-- Instant **Power ON / OFF** toggle with animated hero visual, **Volume / Speed (1–10)** slider + step buttons + quick presets (`Low`, `Med`, `High`, `Max`), and **Clock Synchronization**.
+- Instant **Power ON / OFF** toggle with animated hero visual, **Volume / Speed (1–10)** slider + step buttons + quick presets (`Low`, `Med`, `High`, `Max`), **Countdown Timers** (`30m`, `60m`, `90m`, or custom minutes to turn **ON** or **OFF**, cancelable), and **Clock Synchronization**.
 - Dedicated **Home Screen Shortcuts** (`ShortcutHelper` + `ShortcutActionActivity`) to pin 1x1 toggle, ON/OFF, speed `+1`/`-1`, speed `1..10`, and clock sync buttons directly to your launcher.
 
 ### ⌚ Wear OS Companion & Quick Tile (`:wear`)
-- Native Wear OS app with rotary bezel/crown scrolling, swipe-back navigation stack, 1-tap **Power Toggle**, **Speed `-` / `+` (1–10)** controls, **Clock Sync**, and **Schedule Toggles** (`ON/OFF`).
+- Native Wear OS app with rotary bezel/crown scrolling, swipe-back navigation stack, 1-tap **Power Toggle**, **Speed `-` / `+` (1–10)** controls, **Countdown Timers** (`30m`, `60m`, `90m`, custom minutes for **ON/OFF** + cancel), **Clock Sync**, and **Schedule Toggles** (`ON/OFF`).
 - Built-in **Wear OS Quick Tile** (`MarpacWearTileService`) for instant wrist control without opening the app.
 - Bidirectional state & schedule synchronization with the phone via Google Play Services Wearable Data Layer.
 
@@ -57,10 +57,10 @@ com.nitsu.marpacbridge.ACTION_CONTROL
 
 | Extra String | Type | Values / Description |
 |---|---|---|
-| `command` | `String` | `"power_toggle"`, `"power_on"`, `"power_off"`, `"power"`, `"volume"`, `"level"`, `"volume_up"`, `"volume_down"`, `"sync_time"`, `"schedule_toggle"`, `"get_state"` |
+| `command` | `String` | `"power_toggle"`, `"power_on"`, `"power_off"`, `"power"`, `"volume"`, `"level"`, `"volume_up"`, `"volume_down"`, `"timer_set"`, `"timer_cancel"`, `"sync_time"`, `"schedule_toggle"`, `"get_state"` |
 | `state` | `int` | `1` (Power ON), `0` (Power OFF) |
 | `level` or `volume` | `int` | `1` to `10` (Desired fan speed / volume) |
-| `value` | `String` | Optional value (`"1"`–`"10"` for volume, or schedule ID for `"schedule_toggle"`) |
+| `value` | `String` | Optional value (`"1"`–`"10"` for volume, `"off:30"` / `"on:60"` for timer, or schedule ID for `"schedule_toggle"`) |
 
 ### Examples via ADB:
 

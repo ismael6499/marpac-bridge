@@ -23,10 +23,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -39,7 +42,6 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.NumberPicker;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
@@ -55,6 +57,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
@@ -122,6 +127,9 @@ public class MainActivity extends AppCompatActivity {
     private Button btnPresetVol5;
     private Button btnPresetVol8;
     private Button btnPresetVol10;
+    private ImageView ivTimerIcon;
+    private TextView tvTimerVal;
+    private Button btnTimerCancel;
     private TextView tvSchedulesSummary;
 
     // Device & Logs views
@@ -143,6 +151,10 @@ public class MainActivity extends AppCompatActivity {
 
     // Settings views
     private EditText etDeviceName;
+    private RecyclerView rvTimerPresets;
+    private TimerPresetAdapter timerPresetAdapter;
+    private ItemTouchHelper timerPresetTouchHelper;
+    private final List<TimerPresetItem> timerPresetItems = new ArrayList<>();
     private Button btnThemeDark;
     private Button btnThemeLight;
     private Button btnThemeSystem;
@@ -159,8 +171,33 @@ public class MainActivity extends AppCompatActivity {
     private boolean isScanning = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Handler badgeHandler = new Handler(Looper.getMainLooper());
+    private final Handler deliveryTextHandler = new Handler(Looper.getMainLooper());
+    private final Handler timerTickerHandler = new Handler(Looper.getMainLooper());
+    private boolean timerTickerRunning = false;
     private Runnable badgeDotRunnable;
     private int dotCount = 0;
+    private long lastPhoneFeedbackTs = 0L;
+
+    private final Runnable timerTickerRunnable = new Runnable() {
+        @Override
+        public void run() {
+            long endAt = prefs.getTimerEndAtMs();
+            if (endAt <= 0L) {
+                timerTickerRunning = false;
+                return;
+            }
+            if (System.currentTimeMillis() >= endAt) {
+                timerTickerRunning = false;
+                MarpacCommandDispatcher.executeTimerTrigger(MainActivity.this);
+                bindTimerRow();
+                return;
+            }
+            if (currentScreen == SCREEN_REMOTE) {
+                bindTimerRow();
+            }
+            timerTickerHandler.postDelayed(this, 1000L);
+        }
+    };
 
     private final ActivityResultLauncher<String[]> permLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(),
@@ -187,7 +224,13 @@ public class MainActivity extends AppCompatActivity {
         public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
             if (BLEService.ACTION_CMD_STATE.equals(action)) {
-                updateStatusBadge(intent.getStringExtra(BLEService.EXTRA_CMD_STATE));
+                String cmdState = intent.getStringExtra(BLEService.EXTRA_CMD_STATE);
+                String errReason = intent.getStringExtra(BLEService.EXTRA_CMD_ERROR_REASON);
+                updateStatusBadge(cmdState);
+                handleCmdDeliveryFeedback(cmdState, errReason);
+                if (currentScreen == SCREEN_REMOTE) {
+                    bindDeliveryStatusLine();
+                }
             } else if (BLEService.ACTION_UNIT_NUMBER_FOUND.equals(action)) {
                 String unitNum = intent.getStringExtra(BLEService.EXTRA_UNIT_NUMBER);
                 if (unitNum != null) {
@@ -253,6 +296,9 @@ public class MainActivity extends AppCompatActivity {
         ContextCompat.registerReceiver(this, btStateReceiver, btFilter, ContextCompat.RECEIVER_EXPORTED);
 
         refreshActiveScreen();
+        if (MarpacPrefs.CMD_PROGRESS.equals(prefs.getCmdStatus())) {
+            updateStatusBadge(MarpacPrefs.CMD_PROGRESS);
+        }
         updateWarnings();
     }
 
@@ -268,6 +314,8 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         badgeHandler.removeCallbacksAndMessages(null);
+        deliveryTextHandler.removeCallbacksAndMessages(null);
+        stopTimerTicker();
         stopHeroAnimation();
     }
 
@@ -300,6 +348,9 @@ public class MainActivity extends AppCompatActivity {
         btnPresetVol5 = findViewById(R.id.btnPresetVol5);
         btnPresetVol8 = findViewById(R.id.btnPresetVol8);
         btnPresetVol10 = findViewById(R.id.btnPresetVol10);
+        ivTimerIcon = findViewById(R.id.ivTimerIcon);
+        tvTimerVal = findViewById(R.id.tvTimerVal);
+        btnTimerCancel = findViewById(R.id.btnTimerCancel);
         tvSchedulesSummary = findViewById(R.id.tvSchedulesSummary);
 
         etMacAddress = findViewById(R.id.etMacAddress);
@@ -318,6 +369,8 @@ public class MainActivity extends AppCompatActivity {
         swShortcutOpenApp = findViewById(R.id.swShortcutOpenApp);
 
         etDeviceName = findViewById(R.id.etDeviceName);
+        rvTimerPresets = findViewById(R.id.rvTimerPresets);
+        setupTimerPresetsRecycler();
         btnThemeDark = findViewById(R.id.btnThemeDark);
         btnThemeLight = findViewById(R.id.btnThemeLight);
         btnThemeSystem = findViewById(R.id.btnThemeSystem);
@@ -410,6 +463,12 @@ public class MainActivity extends AppCompatActivity {
         btnPresetVol8.setOnClickListener(v -> setVolumePreset(8));
         btnPresetVol10.setOnClickListener(v -> setVolumePreset(10));
 
+        findViewById(R.id.rowTimer).setOnClickListener(v -> showTimerDialog());
+        btnTimerCancel.setOnClickListener(v -> {
+            MarpacCommandDispatcher.execute(this, MarpacCommandDispatcher.CMD_TIMER_CANCEL, null);
+            Toast.makeText(this, R.string.timer_cancelled_toast, Toast.LENGTH_SHORT).show();
+        });
+
         findViewById(R.id.rowSyncClock).setOnClickListener(v -> checkPairingAndExecute(() -> {
             saveMacFromInputIfValid();
             MarpacCommandDispatcher.execute(this, MarpacCommandDispatcher.CMD_SYNC_TIME, null);
@@ -467,6 +526,8 @@ public class MainActivity extends AppCompatActivity {
             WearDataLayerManager.syncStateAsync(this);
             Toast.makeText(this, R.string.settings_wear_synced, Toast.LENGTH_SHORT).show();
         });
+        findViewById(R.id.btnAddTimerPreset).setOnClickListener(v -> addTimerPresetEditorRow(null, true));
+        findViewById(R.id.btnSaveTimerPresets).setOnClickListener(v -> saveTimerPresetsFromUi());
 
         btnThemeDark.setOnClickListener(v -> {
             prefs.setThemeMode(MarpacPrefs.THEME_DARK);
@@ -494,6 +555,232 @@ public class MainActivity extends AppCompatActivity {
         ShortcutHelper.updateDynamicShortcuts(this);
         WearDataLayerManager.syncStateAsync(this);
         refreshActiveScreen();
+    }
+
+    private void setupTimerPresetsRecycler() {
+        if (rvTimerPresets == null) return;
+        rvTimerPresets.setLayoutManager(new LinearLayoutManager(this));
+        timerPresetAdapter = new TimerPresetAdapter();
+        rvTimerPresets.setAdapter(timerPresetAdapter);
+
+        final boolean[] movedDuringDrag = {false};
+        timerPresetTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+            @Override
+            public boolean isLongPressDragEnabled() {
+                return true;
+            }
+
+            @Override
+            public boolean onMove(
+                    @NonNull RecyclerView recyclerView,
+                    @NonNull RecyclerView.ViewHolder viewHolder,
+                    @NonNull RecyclerView.ViewHolder target) {
+                int from = viewHolder.getAdapterPosition();
+                int to = target.getAdapterPosition();
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) {
+                    return false;
+                }
+                java.util.Collections.swap(timerPresetItems, from, to);
+                timerPresetAdapter.notifyItemMoved(from, to);
+                movedDuringDrag[0] = true;
+                return true;
+            }
+
+            @Override
+            public void onSelectedChanged(RecyclerView.ViewHolder viewHolder, int actionState) {
+                super.onSelectedChanged(viewHolder, actionState);
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    movedDuringDrag[0] = false;
+                    rvTimerPresets.requestDisallowInterceptTouchEvent(true);
+                    viewHolder.itemView.setAlpha(0.92f);
+                    viewHolder.itemView.setScaleX(1.02f);
+                    viewHolder.itemView.setScaleY(1.02f);
+                }
+            }
+
+            @Override
+            public void clearView(
+                    @NonNull RecyclerView recyclerView,
+                    @NonNull RecyclerView.ViewHolder viewHolder) {
+                super.clearView(recyclerView, viewHolder);
+                viewHolder.itemView.setAlpha(1f);
+                viewHolder.itemView.setScaleX(1f);
+                viewHolder.itemView.setScaleY(1f);
+                if (movedDuringDrag[0]) {
+                    movedDuringDrag[0] = false;
+                    persistTimerPresetsOrderSilently();
+                }
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+            }
+        });
+        timerPresetTouchHelper.attachToRecyclerView(rvTimerPresets);
+    }
+
+    private void addTimerPresetEditorRow(Integer initialMinutes, boolean focusInput) {
+        if (timerPresetAdapter == null) return;
+        timerPresetItems.add(new TimerPresetItem(
+                initialMinutes != null ? String.valueOf(initialMinutes) : "", focusInput));
+        int idx = timerPresetItems.size() - 1;
+        timerPresetAdapter.notifyItemInserted(idx);
+    }
+
+    private void persistTimerPresetsOrderSilently() {
+        List<Integer> values = collectValidPresets(false);
+        if (values == null) return;
+        int[] arr = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            arr[i] = values.get(i);
+        }
+        prefs.setTimerPresets(arr);
+        WearDataLayerManager.syncStateAsync(this);
+    }
+
+    private List<Integer> collectValidPresets(boolean showToastOnInvalid) {
+        List<Integer> values = new ArrayList<>();
+        for (TimerPresetItem item : timerPresetItems) {
+            String txt = item.text == null ? "" : item.text.trim();
+            if (txt.isEmpty()) continue;
+            int mins = -1;
+            try {
+                int val = Integer.parseInt(txt);
+                if (val >= 1 && val <= 1440) {
+                    mins = val;
+                }
+            } catch (Exception ignored) {
+            }
+            if (mins < 1) {
+                if (showToastOnInvalid) {
+                    Toast.makeText(this, R.string.timer_custom_invalid, Toast.LENGTH_SHORT).show();
+                }
+                return null;
+            }
+            values.add(mins);
+        }
+        return values;
+    }
+
+    private void saveTimerPresetsFromUi() {
+        List<Integer> values = collectValidPresets(true);
+        if (values == null) return;
+        int[] arr = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            arr[i] = values.get(i);
+        }
+        prefs.setTimerPresets(arr);
+        WearDataLayerManager.syncStateAsync(this);
+        Toast.makeText(this, R.string.settings_presets_saved, Toast.LENGTH_SHORT).show();
+        bindSettings();
+    }
+
+    private static final class TimerPresetItem {
+        String text;
+        boolean focusOnBind;
+
+        TimerPresetItem(String text, boolean focusOnBind) {
+            this.text = text;
+            this.focusOnBind = focusOnBind;
+        }
+    }
+
+    private final class TimerPresetAdapter extends RecyclerView.Adapter<TimerPresetAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final ImageView ivDragHandle;
+            final EditText etMinutes;
+            final ImageButton btnDelete;
+            TimerPresetItem boundItem;
+            boolean binding;
+
+            VH(@NonNull View itemView) {
+                super(itemView);
+                ivDragHandle = itemView.findViewById(R.id.ivPresetDragHandle);
+                etMinutes = itemView.findViewById(R.id.etPresetMinutes);
+                btnDelete = itemView.findViewById(R.id.btnPresetDelete);
+
+                etMinutes.addTextChangedListener(new android.text.TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                    }
+
+                    @Override
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {
+                        if (!binding && boundItem != null) {
+                            boundItem.text = s.toString();
+                        }
+                    }
+
+                    @Override
+                    public void afterTextChanged(android.text.Editable s) {
+                    }
+                });
+            }
+        }
+
+        @NonNull
+        @Override
+        public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_timer_preset_row, parent, false);
+            return new VH(v);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull VH holder, int position) {
+            TimerPresetItem item = timerPresetItems.get(position);
+            holder.binding = true;
+            holder.boundItem = item;
+            holder.etMinutes.setText(item.text);
+            holder.binding = false;
+
+            if (item.focusOnBind) {
+                item.focusOnBind = false;
+                holder.etMinutes.post(() -> {
+                    holder.etMinutes.requestFocus();
+                    holder.etMinutes.setSelection(holder.etMinutes.getText().length());
+                });
+            }
+
+            holder.ivDragHandle.setOnTouchListener((v, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    holder.etMinutes.clearFocus();
+                    if (rvTimerPresets != null) {
+                        rvTimerPresets.requestDisallowInterceptTouchEvent(true);
+                    }
+                    if (timerPresetTouchHelper != null) {
+                        timerPresetTouchHelper.startDrag(holder);
+                    }
+                    return true;
+                }
+                return false;
+            });
+
+            holder.btnDelete.setOnClickListener(v -> {
+                int pos = holder.getAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION && pos < timerPresetItems.size()) {
+                    timerPresetItems.remove(pos);
+                    notifyItemRemoved(pos);
+                    persistTimerPresetsOrderSilently();
+                }
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return timerPresetItems.size();
+        }
+    }
+
+    private int parseMinutesField(EditText field) {
+        if (field == null) return -1;
+        try {
+            int val = Integer.parseInt(field.getText().toString().trim());
+            return (val >= 1 && val <= 1440) ? val : -1;
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     private void setVolumePreset(int level) {
@@ -593,11 +880,7 @@ public class MainActivity extends AppCompatActivity {
             tvHeroStatus.setTextColor(ContextCompat.getColor(
                     this, powerOn ? R.color.mp_accent : R.color.mp_text_secondary));
 
-            if (TextUtils.isEmpty(lastUpdate)) {
-                tvHeroLastUpdate.setText(R.string.last_update_placeholder);
-            } else {
-                tvHeroLastUpdate.setText(getString(R.string.last_update_fmt, lastUpdate));
-            }
+            bindDeliveryStatusLine();
 
             styleTogglePair(btnPowerOn, btnPowerOff, powerOn);
             seekVolume.setProgress(vol - 1);
@@ -608,10 +891,71 @@ public class MainActivity extends AppCompatActivity {
             stylePillButton(btnPresetVol8, vol == 8);
             stylePillButton(btnPresetVol10, vol == 10);
 
+            bindTimerRow();
             updateSchedulesSummary();
         } finally {
             isBindingUi = false;
         }
+    }
+
+    private void bindTimerRow() {
+        if (tvTimerVal == null) return;
+        long endAt = prefs.getTimerEndAtMs();
+        long remMs = endAt - System.currentTimeMillis();
+        if (endAt > 0L && remMs > 0L) {
+            String formatted = formatCountdown(remMs);
+            String triggerTime = formatTriggerAtMs(endAt);
+            boolean isOn = "on".equals(prefs.getTimerAction());
+            tvTimerVal.setText(getString(
+                    isOn ? R.string.timer_status_on_fmt : R.string.timer_status_off_fmt,
+                    formatted, triggerTime));
+            tvTimerVal.setTextColor(ContextCompat.getColor(this, isOn ? R.color.mp_accent : R.color.mp_amber));
+            ivTimerIcon.setColorFilter(ContextCompat.getColor(this, isOn ? R.color.mp_accent : R.color.mp_amber));
+            btnTimerCancel.setVisibility(View.VISIBLE);
+            startTimerTicker();
+        } else {
+            tvTimerVal.setText(R.string.timer_off);
+            tvTimerVal.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+            ivTimerIcon.setColorFilter(ContextCompat.getColor(this, R.color.mp_text_secondary));
+            btnTimerCancel.setVisibility(View.GONE);
+            stopTimerTicker();
+            if (endAt > 0L) {
+                timerTickerHandler.post(() -> MarpacCommandDispatcher.executeTimerTrigger(MainActivity.this));
+            }
+        }
+    }
+
+    private void startTimerTicker() {
+        if (!timerTickerRunning) {
+            timerTickerRunning = true;
+            timerTickerHandler.postDelayed(timerTickerRunnable, 1000L);
+        }
+    }
+
+    private void stopTimerTicker() {
+        timerTickerRunning = false;
+        timerTickerHandler.removeCallbacks(timerTickerRunnable);
+    }
+
+    private static String formatCountdown(long remMs) {
+        long totalSec = Math.max(1L, (remMs + 999L) / 1000L);
+        long hrs = totalSec / 3600L;
+        long mins = (totalSec % 3600L) / 60L;
+        long secs = totalSec % 60L;
+        if (hrs > 0L) {
+            return String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs);
+        }
+        return String.format(Locale.US, "%02d:%02d", mins, secs);
+    }
+
+    private static String formatTriggerAtFromNow(int minutes) {
+        return formatTriggerAtMs(System.currentTimeMillis() + minutes * 60_000L);
+    }
+
+    private static String formatTriggerAtMs(long epochMs) {
+        return java.time.Instant.ofEpochMilli(epochMs)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
     }
 
     private void bindDeviceScreen() {
@@ -644,6 +988,13 @@ public class MainActivity extends AppCompatActivity {
         isBindingUi = true;
         try {
             etDeviceName.setText(prefs.getDeviceName());
+            if (timerPresetAdapter != null) {
+                timerPresetItems.clear();
+                for (int mins : prefs.getTimerPresets()) {
+                    timerPresetItems.add(new TimerPresetItem(String.valueOf(mins), false));
+                }
+                timerPresetAdapter.notifyDataSetChanged();
+            }
 
             int theme = prefs.getThemeMode();
             stylePillButton(btnThemeDark, theme == MarpacPrefs.THEME_DARK);
@@ -752,7 +1103,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean needsExactAlarm = false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasLocalEnabledSchedules()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (hasLocalEnabledSchedules() || prefs.isTimerActive())) {
             AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
             needsExactAlarm = am != null && !am.canScheduleExactAlarms();
         }
@@ -951,6 +1302,321 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void bindDeliveryStatusLine() {
+        if (tvHeroLastUpdate == null) return;
+        deliveryTextHandler.removeCallbacksAndMessages(null);
+        String cmdStatus = prefs.getCmdStatus();
+        long ageMs = System.currentTimeMillis() - prefs.getCmdStatusTs();
+        String lastUpdate = prefs.getLastUpdate();
+
+        if (MarpacPrefs.CMD_PROGRESS.equals(cmdStatus) && ageMs < 25000L) {
+            tvHeroLastUpdate.setText(R.string.cmd_status_sending);
+            tvHeroLastUpdate.setTextColor(ContextCompat.getColor(this, R.color.mp_amber));
+        } else if (MarpacPrefs.CMD_OK.equals(cmdStatus) && ageMs < 8000L) {
+            String timeTxt = TextUtils.isEmpty(lastUpdate) ? "--:--" : lastUpdate;
+            tvHeroLastUpdate.setText(getString(R.string.cmd_status_delivered_fmt, timeTxt));
+            tvHeroLastUpdate.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+            deliveryTextHandler.postDelayed(this::bindDeliveryStatusLine, Math.max(500L, 8000L - ageMs));
+        } else if (MarpacPrefs.CMD_ERROR.equals(cmdStatus) && ageMs < 15000L) {
+            tvHeroLastUpdate.setText(resolveFailureMessage(prefs.getCmdErrorReason()));
+            tvHeroLastUpdate.setTextColor(ContextCompat.getColor(this, R.color.mp_danger));
+            deliveryTextHandler.postDelayed(this::bindDeliveryStatusLine, Math.max(500L, 15000L - ageMs));
+        } else {
+            if (TextUtils.isEmpty(lastUpdate)) {
+                tvHeroLastUpdate.setText(R.string.last_update_placeholder);
+            } else {
+                tvHeroLastUpdate.setText(getString(R.string.last_update_fmt, lastUpdate));
+            }
+            tvHeroLastUpdate.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+        }
+    }
+
+    private String resolveFailureMessage(String reason) {
+        if ("bt_off".equals(reason)) return getString(R.string.cmd_status_failed_bt);
+        if ("no_perm".equals(reason)) return getString(R.string.cmd_status_failed_perm);
+        if ("no_mac".equals(reason)) return getString(R.string.cmd_status_failed_mac);
+        if ("write_failed".equals(reason)) return getString(R.string.cmd_status_failed_write);
+        return getString(R.string.cmd_status_failed_range);
+    }
+
+    private void handleCmdDeliveryFeedback(String cmdState, String errReason) {
+        long statusTs = prefs.getCmdStatusTs();
+        if (statusTs <= 0L || statusTs == lastPhoneFeedbackTs) return;
+        if (MarpacPrefs.CMD_OK.equals(cmdState)) {
+            lastPhoneFeedbackTs = statusTs;
+            triggerHaptic(true);
+        } else if (MarpacPrefs.CMD_ERROR.equals(cmdState)) {
+            lastPhoneFeedbackTs = statusTs;
+            triggerHaptic(false);
+            String msg = "write_failed".equals(errReason)
+                    ? getString(R.string.toast_cmd_failed_write)
+                    : ("bt_off".equals(errReason) ? getString(R.string.err_bluetooth_off)
+                    : ("no_perm".equals(errReason) ? getString(R.string.err_permission_denied)
+                    : ("no_mac".equals(errReason) ? getString(R.string.err_no_mac)
+                    : getString(R.string.toast_cmd_failed_range))));
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void triggerHaptic(boolean success) {
+        try {
+            Vibrator v = getSystemService(Vibrator.class);
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (success) {
+                    v.vibrate(VibrationEffect.createOneShot(25L, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(VibrationEffect.createWaveform(new long[]{0L, 65L, 55L, 110L}, -1));
+                }
+            } else {
+                if (success) v.vibrate(25L);
+                else v.vibrate(new long[]{0L, 65L, 55L, 110L}, -1);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void showTimerDialog() {
+        float dp = getResources().getDisplayMetrics().density;
+        int pad16 = (int) (16 * dp);
+        int pad12 = (int) (12 * dp);
+        int pad8 = (int) (8 * dp);
+
+        final String[] selectedAction = {
+                prefs.isTimerActive() ? prefs.getTimerAction() : (prefs.isPowerOn() ? "off" : "on")
+        };
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad16, pad12, pad16, pad8);
+
+        TextView tvActionLabel = new TextView(this);
+        tvActionLabel.setText(R.string.timer_action_label);
+        tvActionLabel.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+        tvActionLabel.setTextSize(13f);
+        root.addView(tvActionLabel);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actionRowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionRowLp.setMargins(0, pad8, 0, pad12);
+        actionRow.setLayoutParams(actionRowLp);
+
+        Button btnActOff = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnActOff.setText(R.string.timer_action_off);
+        LinearLayout.LayoutParams btnOffLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        btnOffLp.setMarginEnd(pad8 / 2);
+        btnActOff.setLayoutParams(btnOffLp);
+
+        Button btnActOn = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnActOn.setText(R.string.timer_action_on);
+        LinearLayout.LayoutParams btnOnLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        btnOnLp.setMarginStart(pad8 / 2);
+        btnActOn.setLayoutParams(btnOnLp);
+
+        Runnable refreshActionButtons = () -> {
+            boolean isOff = "off".equals(selectedAction[0]);
+            stylePillButton(btnActOff, isOff);
+            stylePillButton(btnActOn, !isOff);
+        };
+        refreshActionButtons.run();
+
+        btnActOff.setOnClickListener(v -> {
+            selectedAction[0] = "off";
+            refreshActionButtons.run();
+        });
+        btnActOn.setOnClickListener(v -> {
+            selectedAction[0] = "on";
+            refreshActionButtons.run();
+        });
+
+        actionRow.addView(btnActOff);
+        actionRow.addView(btnActOn);
+        root.addView(actionRow);
+
+        ScrollView scrollWrapper = new ScrollView(this);
+        scrollWrapper.addView(root);
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.timer_dialog_title)
+                .setView(scrollWrapper)
+                .setNegativeButton(R.string.btn_cancel, null);
+
+        if (prefs.isTimerActive()) {
+            builder.setNeutralButton(R.string.timer_cancel, (d, w) -> {
+                MarpacCommandDispatcher.execute(this, MarpacCommandDispatcher.CMD_TIMER_CANCEL, null);
+                Toast.makeText(this, R.string.timer_cancelled_toast, Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        final AlertDialog dialog = builder.create();
+
+        int[] presetMins = prefs.getTimerPresets();
+        Button[] presetButtons = new Button[presetMins.length];
+        if (presetMins.length > 0) {
+            LinearLayout presetsGrid = new LinearLayout(this);
+            presetsGrid.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            gridLp.setMargins(0, 0, 0, pad8);
+            presetsGrid.setLayoutParams(gridLp);
+
+            final int cols = 3;
+            LinearLayout currentRow = null;
+            for (int i = 0; i < presetMins.length; i++) {
+                if (i % cols == 0) {
+                    currentRow = new LinearLayout(this);
+                    currentRow.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    rowLp.setMargins(0, 0, 0, pad8 / 2);
+                    currentRow.setLayoutParams(rowLp);
+                    presetsGrid.addView(currentRow);
+                }
+                final int mins = presetMins[i];
+                Button btn = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                btn.setText(getString(R.string.timer_preset_fmt, mins, formatTriggerAtFromNow(mins)));
+                btn.setTextSize(12f);
+                btn.setMaxLines(2);
+                btn.setGravity(Gravity.CENTER);
+                btn.setPadding(pad8 / 2, pad8, pad8 / 2, pad8);
+                stylePillButton(btn, false);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                if ((i % cols) < cols - 1 && i < presetMins.length - 1) {
+                    lp.setMarginEnd(pad8 / 2);
+                }
+                btn.setLayoutParams(lp);
+                btn.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    startCountdownTimer(selectedAction[0], mins);
+                });
+                presetButtons[i] = btn;
+                currentRow.addView(btn);
+            }
+            root.addView(presetsGrid);
+        }
+
+        TextView tvCustomLabel = new TextView(this);
+        tvCustomLabel.setText(R.string.timer_custom);
+        tvCustomLabel.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+        tvCustomLabel.setTextSize(13f);
+        root.addView(tvCustomLabel);
+
+        LinearLayout customRow = new LinearLayout(this);
+        customRow.setOrientation(LinearLayout.HORIZONTAL);
+        customRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams customRowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        customRowLp.setMargins(0, pad8 / 2, 0, 0);
+        customRow.setLayoutParams(customRowLp);
+
+        EditText etMinutes = new EditText(this);
+        etMinutes.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etMinutes.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        etMinutes.setHint(R.string.timer_custom_hint);
+        etMinutes.setText(String.valueOf(prefs.getTimerCustomMinutes()));
+        etMinutes.setSelection(etMinutes.getText().length());
+        etMinutes.setSelectAllOnFocus(true);
+        etMinutes.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        etMinutes.setTextColor(ContextCompat.getColor(this, R.color.mp_text_primary));
+        etMinutes.setHintTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+        etMinutes.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        customRow.addView(etMinutes);
+
+        Button btnStartCustom = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnStartCustom.setText(R.string.timer_custom_start);
+        stylePillButton(btnStartCustom, true);
+        LinearLayout.LayoutParams startLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        startLp.setMarginStart(pad8);
+        btnStartCustom.setLayoutParams(startLp);
+        customRow.addView(btnStartCustom);
+        root.addView(customRow);
+
+        TextView tvPreview = new TextView(this);
+        tvPreview.setPadding(0, pad8 / 2, 0, 0);
+        tvPreview.setTextSize(12f);
+        root.addView(tvPreview);
+
+        Runnable updatePreview = () -> {
+            int mins = parseMinutesField(etMinutes);
+            if (mins >= 1) {
+                tvPreview.setText(getString(R.string.timer_custom_preview_fmt, formatTriggerAtFromNow(mins)));
+                tvPreview.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+                btnStartCustom.setAlpha(1f);
+            } else {
+                tvPreview.setText(R.string.timer_custom_invalid);
+                tvPreview.setTextColor(ContextCompat.getColor(this, R.color.mp_danger));
+                btnStartCustom.setAlpha(0.55f);
+            }
+        };
+        updatePreview.run();
+
+        etMinutes.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updatePreview.run();
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+            }
+        });
+
+        Runnable submitCustom = () -> {
+            int mins = parseMinutesField(etMinutes);
+            if (mins < 1) {
+                Toast.makeText(this, R.string.timer_custom_invalid, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            prefs.setTimerCustomMinutes(mins);
+            dialog.dismiss();
+            startCountdownTimer(selectedAction[0], mins);
+        };
+        btnStartCustom.setOnClickListener(v -> submitCustom.run());
+        etMinutes.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                submitCustom.run();
+                return true;
+            }
+            return false;
+        });
+
+        final Runnable refreshPresetTimes = new Runnable() {
+            @Override
+            public void run() {
+                if (!dialog.isShowing()) return;
+                for (int i = 0; i < presetMins.length; i++) {
+                    presetButtons[i].setText(getString(R.string.timer_preset_fmt, presetMins[i], formatTriggerAtFromNow(presetMins[i])));
+                }
+                updatePreview.run();
+                handler.postDelayed(this, 5000L);
+            }
+        };
+        dialog.setOnDismissListener(d -> handler.removeCallbacks(refreshPresetTimes));
+
+        dialog.show();
+        handler.postDelayed(refreshPresetTimes, 5000L);
+    }
+
+    private void startCountdownTimer(String action, int minutes) {
+        checkPairingAndExecute(() -> {
+            saveMacFromInputIfValid();
+            String payload = action + ":" + minutes;
+            MarpacCommandDispatcher.execute(this, MarpacCommandDispatcher.CMD_TIMER_SET, payload);
+            String label = ("on".equals(action) ? getString(R.string.timer_action_on) : getString(R.string.timer_action_off))
+                    + " • " + minutes + "m (" + formatTriggerAtFromNow(minutes) + ")";
+            Toast.makeText(this, getString(R.string.timer_started_toast, label), Toast.LENGTH_SHORT).show();
+        });
+    }
+
     private void showPairHelpDialog() {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.pair_help_title)
@@ -1031,12 +1697,20 @@ public class MainActivity extends AppCompatActivity {
 
                 StringBuilder meta = new StringBuilder(formatDaysLabel(days, dayNames));
                 if (onEnabled) {
-                    meta.append(" • ").append(getString(R.string.label_speed)).append(" ").append(String.format(Locale.US, "%02d", onVolume));
+                    boolean setVol = obj.optBoolean("on_set_volume", true);
+                    if (setVol) {
+                        meta.append(" • ").append(getString(R.string.label_speed)).append(" ").append(String.format(Locale.US, "%02d", onVolume));
+                    } else {
+                        meta.append(" • ").append(getString(R.string.schedule_keep_speed));
+                    }
                 }
                 JSONArray onConds = obj.optJSONArray("on_conditions");
                 JSONArray offConds = obj.optJSONArray("off_conditions");
-                if ((onConds != null && onConds.length() > 0) || (offConds != null && offConds.length() > 0)) {
-                    meta.append(" • ").append(getString(R.string.schedule_cond_if)).append(" …");
+                if (onConds != null && onConds.length() > 0) {
+                    meta.append("\nON ").append(getString(R.string.schedule_cond_if)).append(" ").append(formatConditionsSummary(onConds));
+                }
+                if (offConds != null && offConds.length() > 0) {
+                    meta.append("\nOFF ").append(getString(R.string.schedule_cond_if)).append(" ").append(formatConditionsSummary(offConds));
                 }
                 tvMeta.setText(meta.toString());
 
@@ -1105,6 +1779,37 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private String formatConditionsSummary(JSONArray conds) {
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < conds.length(); k++) {
+            JSONObject c = conds.optJSONObject(k);
+            if (c == null) continue;
+            if (k > 0) {
+                JSONObject prev = conds.optJSONObject(k - 1);
+                sb.append(" ").append(prev != null ? prev.optString("logic_op", "AND") : "AND").append(" ");
+            }
+            String openP = c.optString("open_paren", "");
+            String var = c.optString("var", "speed");
+            String op = c.optString("op", "==");
+            String val = c.optString("val", "");
+            String closeP = c.optString("close_paren", "");
+            String varLabel;
+            String valLabel = val;
+            if ("power".equalsIgnoreCase(var)) {
+                varLabel = getString(R.string.cond_var_power);
+            } else if ("timer".equalsIgnoreCase(var)) {
+                varLabel = getString(R.string.cond_var_timer);
+                valLabel = ("ACTIVE".equalsIgnoreCase(val) || "ON".equalsIgnoreCase(val))
+                        ? getString(R.string.cond_timer_active)
+                        : getString(R.string.cond_timer_inactive);
+            } else {
+                varLabel = getString(R.string.cond_var_volume);
+            }
+            sb.append(openP).append(varLabel).append(" ").append(op).append(" ").append(valLabel).append(closeP);
+        }
+        return sb.toString();
+    }
+
     private String formatDaysLabel(int days, String[] dayNames) {
         int mask = days & 127;
         if (mask == 127) return getString(R.string.day_every_day);
@@ -1146,25 +1851,144 @@ public class MainActivity extends AppCompatActivity {
         return adapter;
     }
 
-    private void addConditionRow(Context context, LinearLayout container, String initialOpenParen,
+    private static class ConditionItemView {
+        String openParen = "";
+        String closeParen = "";
+        String selectedVar = "speed";
+        String logicOp = "AND";
+        LinearLayout connectorBar;
+        Spinner spOp;
+        Spinner spValPower;
+        Spinner spValSpeed;
+        Spinner spValTimer;
+    }
+
+    private TextView createConditionPreviewView(Context context, float dp) {
+        TextView tv = new TextView(context);
+        tv.setTextSize(12f);
+        tv.setTextColor(ContextCompat.getColor(context, R.color.mp_accent));
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        tv.setPadding((int) (10 * dp), (int) (6 * dp), (int) (10 * dp), (int) (6 * dp));
+        tv.setBackgroundResource(R.drawable.bg_card);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, (int) (4 * dp), 0, (int) (4 * dp));
+        tv.setLayoutParams(lp);
+        tv.setVisibility(View.GONE);
+        return tv;
+    }
+
+    private String getConditionVarLabel(String varKey) {
+        if ("power".equalsIgnoreCase(varKey)) return getString(R.string.cond_var_power);
+        if ("timer".equalsIgnoreCase(varKey)) return getString(R.string.cond_var_timer);
+        return getString(R.string.cond_var_volume);
+    }
+
+    private String getConditionValLabel(ConditionItemView item) {
+        if ("power".equals(item.selectedVar)) {
+            return item.spValPower.getSelectedItem() != null ? item.spValPower.getSelectedItem().toString() : "OFF";
+        } else if ("timer".equals(item.selectedVar)) {
+            return item.spValTimer.getSelectedItem() != null
+                    ? item.spValTimer.getSelectedItem().toString()
+                    : getString(R.string.cond_timer_inactive);
+        } else {
+            return item.spValSpeed.getSelectedItem() != null ? item.spValSpeed.getSelectedItem().toString() : "5";
+        }
+    }
+
+    private void refreshConditionSection(LinearLayout container, TextView tvPreview) {
+        int count = container.getChildCount();
+        if (tvPreview != null) {
+            tvPreview.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        }
+        StringBuilder sb = new StringBuilder();
+        int parenDepth = 0;
+        boolean unbalanced = false;
+
+        for (int i = 0; i < count; i++) {
+            View child = container.getChildAt(i);
+            Object tag = child.getTag();
+            if (!(tag instanceof ConditionItemView)) continue;
+            ConditionItemView item = (ConditionItemView) tag;
+            if (item.connectorBar != null) {
+                item.connectorBar.setVisibility(i < count - 1 ? View.VISIBLE : View.GONE);
+            }
+            for (int p = 0; p < item.openParen.length(); p++) {
+                if (item.openParen.charAt(p) == '(') parenDepth++;
+            }
+            String opStr = item.spOp.getSelectedItem() != null ? item.spOp.getSelectedItem().toString() : "==";
+            sb.append(item.openParen)
+                    .append(getConditionVarLabel(item.selectedVar))
+                    .append(" ")
+                    .append(opStr)
+                    .append(" ")
+                    .append(getConditionValLabel(item))
+                    .append(item.closeParen);
+            for (int p = 0; p < item.closeParen.length(); p++) {
+                if (item.closeParen.charAt(p) == ')') {
+                    parenDepth--;
+                    if (parenDepth < 0) unbalanced = true;
+                }
+            }
+            if (i < count - 1) {
+                sb.append(" ").append(item.logicOp).append(" ");
+            }
+        }
+        if (parenDepth != 0) unbalanced = true;
+
+        if (tvPreview != null && count > 0) {
+            String text = getString(R.string.schedule_cond_if) + " " + sb;
+            if (unbalanced) {
+                text += "  " + getString(R.string.schedule_cond_paren_mismatch);
+                tvPreview.setTextColor(ContextCompat.getColor(this, R.color.mp_danger));
+            } else {
+                tvPreview.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+            }
+            tvPreview.setText(text);
+        }
+    }
+
+    private void addConditionRow(Context context, LinearLayout container, TextView tvPreview, String initialOpenParen,
                                  String initialVar, String initialOp, String initialVal,
                                  String initialCloseParen, String initialLogicOp) {
         float dp = context.getResources().getDisplayMetrics().density;
         int margin4 = (int) (4 * dp);
+        int margin8 = (int) (8 * dp);
         int pad12 = (int) (12 * dp);
+
+        ConditionItemView state = new ConditionItemView();
+        state.openParen = ("(".equals(initialOpenParen) || "((".equals(initialOpenParen)) ? initialOpenParen : "";
+        state.closeParen = (")".equals(initialCloseParen) || "))".equals(initialCloseParen)) ? initialCloseParen : "";
+        state.selectedVar = "power".equalsIgnoreCase(initialVar) ? "power"
+                : ("timer".equalsIgnoreCase(initialVar) ? "timer" : "speed");
+        state.logicOp = "OR".equalsIgnoreCase(initialLogicOp) ? "OR" : "AND";
+
+        LinearLayout wrapper = new LinearLayout(context);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams wrapperLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        wrapperLp.setMargins(0, margin4, 0, 0);
+        wrapper.setLayoutParams(wrapperLp);
 
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(pad12, pad12, pad12, pad12);
         card.setBackgroundResource(R.drawable.bg_card);
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cardLp.setMargins(0, margin4 + 2, 0, margin4 + 4);
-        card.setLayoutParams(cardLp);
 
         LinearLayout headerRow = new LinearLayout(context);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button btnOpenParen = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnOpenParen.setMinWidth(0);
+        btnOpenParen.setMinimumWidth(0);
+        btnOpenParen.setMinHeight(0);
+        btnOpenParen.setMinimumHeight(0);
+        btnOpenParen.setPadding(0, 0, 0, 0);
+        btnOpenParen.setTextSize(13f);
+        LinearLayout.LayoutParams lpOpen = new LinearLayout.LayoutParams((int) (36 * dp), (int) (30 * dp));
+        lpOpen.setMarginEnd(margin8);
+        btnOpenParen.setLayoutParams(lpOpen);
 
         TextView tvSummary = new TextView(context);
         tvSummary.setTextColor(ContextCompat.getColor(context, R.color.mp_accent));
@@ -1172,32 +1996,77 @@ public class MainActivity extends AppCompatActivity {
         tvSummary.setTypeface(null, android.graphics.Typeface.BOLD);
         tvSummary.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
+        Button btnCloseParen = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnCloseParen.setMinWidth(0);
+        btnCloseParen.setMinimumWidth(0);
+        btnCloseParen.setMinHeight(0);
+        btnCloseParen.setMinimumHeight(0);
+        btnCloseParen.setPadding(0, 0, 0, 0);
+        btnCloseParen.setTextSize(13f);
+        LinearLayout.LayoutParams lpClose = new LinearLayout.LayoutParams((int) (36 * dp), (int) (30 * dp));
+        lpClose.setMarginStart(margin8);
+        lpClose.setMarginEnd(margin4);
+        btnCloseParen.setLayoutParams(lpClose);
+
         Button btnDel = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         btnDel.setText("×");
+        btnDel.setMinWidth(0);
+        btnDel.setMinimumWidth(0);
+        btnDel.setMinHeight(0);
+        btnDel.setMinimumHeight(0);
         btnDel.setPadding(0, 0, 0, 0);
         btnDel.setTextSize(14f);
         btnDel.setTextColor(ContextCompat.getColor(context, R.color.mp_danger));
-        btnDel.setLayoutParams(new LinearLayout.LayoutParams((int) (34 * dp), (int) (34 * dp)));
-        btnDel.setOnClickListener(v -> container.removeView(card));
+        btnDel.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * dp), (int) (30 * dp)));
+        btnDel.setOnClickListener(v -> {
+            container.removeView(wrapper);
+            refreshConditionSection(container, tvPreview);
+        });
 
+        headerRow.addView(btnOpenParen);
         headerRow.addView(tvSummary);
+        headerRow.addView(btnCloseParen);
         headerRow.addView(btnDel);
         card.addView(headerRow);
 
-        Spinner spOpenParen = new Spinner(context);
-        spOpenParen.setAdapter(createSpinnerAdapter(context, new String[]{"none", "(", "(("}));
-        if ("(".equals(initialOpenParen)) spOpenParen.setSelection(1);
-        else if ("((".equals(initialOpenParen)) spOpenParen.setSelection(2);
-        else spOpenParen.setSelection(0);
-
         String volLabel = getString(R.string.cond_var_volume);
         String pwrLabel = getString(R.string.cond_var_power);
+        String tmrLabel = getString(R.string.cond_var_timer);
 
-        Spinner spVar = new Spinner(context);
-        spVar.setAdapter(createSpinnerAdapter(context, new String[]{volLabel, pwrLabel}));
+        // Variable type pills: Power (ON/OFF) | Speed (1-10) | Timer (Active/Inactive)
+        LinearLayout varRow = new LinearLayout(context);
+        varRow.setOrientation(LinearLayout.HORIZONTAL);
+        varRow.setPadding(0, margin8, 0, margin4);
+
+        Button btnVarPower = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnVarPower.setText(pwrLabel);
+        btnVarPower.setTextSize(11f);
+        btnVarPower.setPadding(4, 0, 4, 0);
+        LinearLayout.LayoutParams lpVarBtn1 = new LinearLayout.LayoutParams(0, (int) (36 * dp), 1f);
+        lpVarBtn1.setMarginEnd(margin4);
+        btnVarPower.setLayoutParams(lpVarBtn1);
+
+        Button btnVarSpeed = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnVarSpeed.setText(volLabel);
+        btnVarSpeed.setTextSize(11f);
+        btnVarSpeed.setPadding(4, 0, 4, 0);
+        LinearLayout.LayoutParams lpVarBtn2 = new LinearLayout.LayoutParams(0, (int) (36 * dp), 1f);
+        lpVarBtn2.setMarginEnd(margin4);
+        btnVarSpeed.setLayoutParams(lpVarBtn2);
+
+        Button btnVarTimer = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnVarTimer.setText(tmrLabel);
+        btnVarTimer.setTextSize(11f);
+        btnVarTimer.setPadding(4, 0, 4, 0);
+        btnVarTimer.setLayoutParams(new LinearLayout.LayoutParams(0, (int) (36 * dp), 1f));
+
+        varRow.addView(btnVarPower);
+        varRow.addView(btnVarSpeed);
+        varRow.addView(btnVarTimer);
+        card.addView(varRow);
 
         Spinner spOp = new Spinner(context);
-        ArrayAdapter<String> adapterOpPower = createSpinnerAdapter(context, new String[]{"==", "!="});
+        ArrayAdapter<String> adapterOpBinary = createSpinnerAdapter(context, new String[]{"==", "!="});
         ArrayAdapter<String> adapterOpSpeed = createSpinnerAdapter(context, new String[]{"==", "!=", "<", ">", "<=", ">="});
 
         Spinner spValPower = new Spinner(context);
@@ -1206,15 +2075,29 @@ public class MainActivity extends AppCompatActivity {
         Spinner spValSpeed = new Spinner(context);
         spValSpeed.setAdapter(createSpinnerAdapter(context, new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}));
 
-        boolean isPowerInit = "power".equalsIgnoreCase(initialVar);
+        Spinner spValTimer = new Spinner(context);
+        spValTimer.setAdapter(createSpinnerAdapter(context, new String[]{
+                getString(R.string.cond_timer_active),
+                getString(R.string.cond_timer_inactive)
+        }));
+
+        state.spOp = spOp;
+        state.spValPower = spValPower;
+        state.spValSpeed = spValSpeed;
+        state.spValTimer = spValTimer;
+
         int initialOpIdx = 0;
-        if (isPowerInit) {
-            spOp.setAdapter(adapterOpPower);
+        if ("power".equals(state.selectedVar)) {
+            spOp.setAdapter(adapterOpBinary);
             initialOpIdx = "!=".equals(initialOp) ? 1 : 0;
             spOp.setSelection(initialOpIdx);
             spValPower.setSelection("OFF".equalsIgnoreCase(initialVal) ? 1 : 0);
-            spValPower.setVisibility(View.VISIBLE);
-            spValSpeed.setVisibility(View.GONE);
+        } else if ("timer".equals(state.selectedVar)) {
+            spOp.setAdapter(adapterOpBinary);
+            initialOpIdx = "!=".equals(initialOp) ? 1 : 0;
+            spOp.setSelection(initialOpIdx);
+            boolean activeInit = "ACTIVE".equalsIgnoreCase(initialVal) || "ON".equalsIgnoreCase(initialVal);
+            spValTimer.setSelection(activeInit ? 0 : 1);
         } else {
             spOp.setAdapter(adapterOpSpeed);
             String[] ops = {"==", "!=", "<", ">", "<=", ">="};
@@ -1231,70 +2114,154 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             spValSpeed.setSelection(Math.max(0, Math.min(9, valIdx)));
-            spValPower.setVisibility(View.GONE);
-            spValSpeed.setVisibility(View.VISIBLE);
         }
-
-        final int initialVarPos = isPowerInit ? 1 : 0;
-        final int targetOpIdx = initialOpIdx;
-        final int[] lastSelectedVarPos = {initialVarPos};
-        spVar.setSelection(initialVarPos);
 
         LinearLayout row1 = new LinearLayout(context);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER_VERTICAL);
-        row1.setPadding(0, margin4, 0, margin4);
-        spVar.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.5f));
-        spOp.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.0f));
-        LinearLayout.LayoutParams lpVal = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3.5f);
+        row1.setPadding(0, margin4, 0, 0);
+        spOp.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 4.0f));
+        LinearLayout.LayoutParams lpVal = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 6.0f);
         spValPower.setLayoutParams(lpVal);
         spValSpeed.setLayoutParams(lpVal);
-        row1.addView(spVar);
+        spValTimer.setLayoutParams(lpVal);
         row1.addView(spOp);
         row1.addView(spValPower);
         row1.addView(spValSpeed);
+        row1.addView(spValTimer);
         card.addView(row1);
+        wrapper.addView(card);
 
-        LinearLayout row2 = new LinearLayout(context);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.setGravity(Gravity.CENTER_VERTICAL);
-        row2.setPadding(0, margin4, 0, 0);
+        // Connector bar placed BETWEEN two condition cards (visible only when another card follows)
+        LinearLayout connectorBar = new LinearLayout(context);
+        connectorBar.setOrientation(LinearLayout.HORIZONTAL);
+        connectorBar.setGravity(Gravity.CENTER);
+        connectorBar.setPadding(0, margin8, 0, margin4);
 
-        TextView tvParen = new TextView(context);
-        tvParen.setText(getString(R.string.schedule_cond_paren) + " ");
-        tvParen.setTextColor(ContextCompat.getColor(context, R.color.mp_text_secondary));
-        tvParen.setTextSize(12f);
-        row2.addView(tvParen);
-        row2.addView(spOpenParen);
+        Button btnLogicAnd = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnLogicAnd.setText(R.string.schedule_cond_and);
+        btnLogicAnd.setMinWidth(0);
+        btnLogicAnd.setMinimumWidth(0);
+        btnLogicAnd.setMinHeight(0);
+        btnLogicAnd.setMinimumHeight(0);
+        btnLogicAnd.setTextSize(12f);
+        btnLogicAnd.setPadding((int) (14 * dp), 0, (int) (14 * dp), 0);
+        LinearLayout.LayoutParams lpAnd = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, (int) (32 * dp));
+        lpAnd.setMarginEnd(margin8);
+        btnLogicAnd.setLayoutParams(lpAnd);
 
-        Spinner spCloseParen = new Spinner(context);
-        spCloseParen.setAdapter(createSpinnerAdapter(context, new String[]{"none", ")", "))"}));
-        if (")".equals(initialCloseParen)) spCloseParen.setSelection(1);
-        else if ("))".equals(initialCloseParen)) spCloseParen.setSelection(2);
-        else spCloseParen.setSelection(0);
-        row2.addView(spCloseParen);
+        Button btnLogicOr = new Button(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnLogicOr.setText(R.string.schedule_cond_or);
+        btnLogicOr.setMinWidth(0);
+        btnLogicOr.setMinimumWidth(0);
+        btnLogicOr.setMinHeight(0);
+        btnLogicOr.setMinimumHeight(0);
+        btnLogicOr.setTextSize(12f);
+        btnLogicOr.setPadding((int) (14 * dp), 0, (int) (14 * dp), 0);
+        btnLogicOr.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, (int) (32 * dp)));
 
-        TextView tvLogic = new TextView(context);
-        tvLogic.setText("   " + getString(R.string.schedule_cond_logic) + " ");
-        tvLogic.setTextColor(ContextCompat.getColor(context, R.color.mp_text_secondary));
-        tvLogic.setTextSize(12f);
-        row2.addView(tvLogic);
+        connectorBar.addView(btnLogicAnd);
+        connectorBar.addView(btnLogicOr);
+        wrapper.addView(connectorBar);
+        state.connectorBar = connectorBar;
 
-        Spinner spLogicOp = new Spinner(context);
-        spLogicOp.setAdapter(createSpinnerAdapter(context, new String[]{"AND", "OR"}));
-        spLogicOp.setSelection("OR".equalsIgnoreCase(initialLogicOp) ? 1 : 0);
-        row2.addView(spLogicOp);
-        card.addView(row2);
+        Runnable applyParenUi = () -> {
+            boolean hasOpen = !state.openParen.isEmpty();
+            btnOpenParen.setText(hasOpen ? state.openParen : "(");
+            stylePillButton(btnOpenParen, hasOpen);
+            btnOpenParen.setAlpha(hasOpen ? 1.0f : 0.55f);
+
+            boolean hasClose = !state.closeParen.isEmpty();
+            btnCloseParen.setText(hasClose ? state.closeParen : ")");
+            stylePillButton(btnCloseParen, hasClose);
+            btnCloseParen.setAlpha(hasClose ? 1.0f : 0.55f);
+        };
+
+        Runnable applyLogicUi = () -> {
+            boolean isAnd = !"OR".equalsIgnoreCase(state.logicOp);
+            stylePillButton(btnLogicAnd, isAnd);
+            stylePillButton(btnLogicOr, !isAnd);
+        };
 
         Runnable updateSummary = () -> {
-            boolean isPwr = (spVar.getSelectedItemPosition() == 1);
-            String vStr = isPwr ? pwrLabel : volLabel;
             String opStr = spOp.getSelectedItem() != null ? spOp.getSelectedItem().toString() : "==";
-            String valStr = isPwr
-                    ? (spValPower.getSelectedItem() != null ? spValPower.getSelectedItem().toString() : "OFF")
-                    : (spValSpeed.getSelectedItem() != null ? spValSpeed.getSelectedItem().toString() : "5");
-            tvSummary.setText(String.format(Locale.US, "%s %s %s", vStr, opStr, valStr));
+            tvSummary.setText(String.format(Locale.US, "%s%s %s %s%s",
+                    state.openParen,
+                    getConditionVarLabel(state.selectedVar),
+                    opStr,
+                    getConditionValLabel(state),
+                    state.closeParen));
+            refreshConditionSection(container, tvPreview);
         };
+
+        Runnable applyVarUi = () -> {
+            String cur = state.selectedVar;
+            boolean isPwr = "power".equals(cur);
+            boolean isTmr = "timer".equals(cur);
+            boolean isSpd = !isPwr && !isTmr;
+
+            stylePillButton(btnVarPower, isPwr);
+            stylePillButton(btnVarSpeed, isSpd);
+            stylePillButton(btnVarTimer, isTmr);
+
+            spValPower.setVisibility(isPwr ? View.VISIBLE : View.GONE);
+            spValSpeed.setVisibility(isSpd ? View.VISIBLE : View.GONE);
+            spValTimer.setVisibility(isTmr ? View.VISIBLE : View.GONE);
+            updateSummary.run();
+        };
+
+        btnOpenParen.setOnClickListener(v -> {
+            if (state.openParen.isEmpty()) state.openParen = "(";
+            else if ("(".equals(state.openParen)) state.openParen = "((";
+            else state.openParen = "";
+            applyParenUi.run();
+            updateSummary.run();
+        });
+        btnCloseParen.setOnClickListener(v -> {
+            if (state.closeParen.isEmpty()) state.closeParen = ")";
+            else if (")".equals(state.closeParen)) state.closeParen = "))";
+            else state.closeParen = "";
+            applyParenUi.run();
+            updateSummary.run();
+        });
+
+        btnLogicAnd.setOnClickListener(v -> {
+            state.logicOp = "AND";
+            applyLogicUi.run();
+            refreshConditionSection(container, tvPreview);
+        });
+        btnLogicOr.setOnClickListener(v -> {
+            state.logicOp = "OR";
+            applyLogicUi.run();
+            refreshConditionSection(container, tvPreview);
+        });
+
+        btnVarPower.setOnClickListener(v -> {
+            if (!"power".equals(state.selectedVar)) {
+                state.selectedVar = "power";
+                spOp.setAdapter(adapterOpBinary);
+                spOp.setSelection(0);
+                applyVarUi.run();
+            }
+        });
+        btnVarSpeed.setOnClickListener(v -> {
+            if (!"speed".equals(state.selectedVar)) {
+                state.selectedVar = "speed";
+                spOp.setAdapter(adapterOpSpeed);
+                spOp.setSelection(0);
+                applyVarUi.run();
+            }
+        });
+        btnVarTimer.setOnClickListener(v -> {
+            if (!"timer".equals(state.selectedVar)) {
+                state.selectedVar = "timer";
+                spOp.setAdapter(adapterOpBinary);
+                spOp.setSelection(0);
+                applyVarUi.run();
+            }
+        });
 
         AdapterView.OnItemSelectedListener sumListener = new AdapterView.OnItemSelectedListener() {
             @Override
@@ -1307,45 +2274,26 @@ public class MainActivity extends AppCompatActivity {
             }
         };
 
-        spVar.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (position != lastSelectedVarPos[0]) {
-                    lastSelectedVarPos[0] = position;
-                    if (position == 1) {
-                        spOp.setAdapter(adapterOpPower);
-                        spOp.setSelection(0);
-                        spValPower.setVisibility(View.VISIBLE);
-                        spValSpeed.setVisibility(View.GONE);
-                    } else {
-                        spOp.setAdapter(adapterOpSpeed);
-                        spOp.setSelection(0);
-                        spValPower.setVisibility(View.GONE);
-                        spValSpeed.setVisibility(View.VISIBLE);
-                    }
-                }
-                updateSummary.run();
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-
         spOp.setOnItemSelectedListener(sumListener);
         spValPower.setOnItemSelectedListener(sumListener);
         spValSpeed.setOnItemSelectedListener(sumListener);
-        updateSummary.run();
+        spValTimer.setOnItemSelectedListener(sumListener);
 
+        wrapper.setTag(state);
+        container.addView(wrapper);
+
+        applyParenUi.run();
+        applyLogicUi.run();
+        applyVarUi.run();
+
+        final int targetOpIdx = initialOpIdx;
+        final String initVarSnapshot = state.selectedVar;
         spOp.post(() -> {
-            if (spVar.getSelectedItemPosition() == lastSelectedVarPos[0]) {
+            if (initVarSnapshot.equals(state.selectedVar)) {
                 spOp.setSelection(targetOpIdx);
                 updateSummary.run();
             }
         });
-
-        card.setTag(new Object[]{spOpenParen, spVar, spOp, spValPower, spValSpeed, spCloseParen, spLogicOp});
-        container.addView(card);
     }
 
     private void showAddScheduleDialog(int editId) {
@@ -1398,6 +2346,14 @@ public class MainActivity extends AppCompatActivity {
         if (isExistingLocal) rbLocal.setChecked(true);
         else rbHardware.setChecked(true);
 
+        TextView tvHwCondHint = new TextView(this);
+        tvHwCondHint.setText(R.string.schedule_hw_cond_hint);
+        tvHwCondHint.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
+        tvHwCondHint.setTextSize(11f);
+        tvHwCondHint.setPadding(0, 2, 0, pad8);
+        tvHwCondHint.setVisibility(isExistingLocal ? View.GONE : View.VISIBLE);
+        root.addView(tvHwCondHint);
+
         final int[] onTime = {
                 existingPlan != null ? existingPlan.optInt("on_hour", 22) : 22,
                 existingPlan != null ? existingPlan.optInt("on_minute", 0) : 0
@@ -1437,18 +2393,125 @@ public class MainActivity extends AppCompatActivity {
         onTimeRow.addView(btnTimeOn);
         layoutOnContainer.addView(onTimeRow);
 
+        CheckBox cbSetVolume = new CheckBox(this);
+        cbSetVolume.setText(R.string.schedule_set_volume);
+        boolean existingSetVol = existingPlan == null || existingPlan.optBoolean("on_set_volume", true);
+        cbSetVolume.setChecked(!isExistingLocal || existingSetVol);
+        cbSetVolume.setEnabled(isExistingLocal);
+        cbSetVolume.setTextColor(ContextCompat.getColor(this, R.color.mp_text_primary));
+        cbSetVolume.setTextSize(13f);
+        layoutOnContainer.addView(cbSetVolume);
+
         TextView tvVolLabel = new TextView(this);
         tvVolLabel.setText(R.string.schedule_vol_range);
         tvVolLabel.setTextColor(ContextCompat.getColor(this, R.color.mp_text_secondary));
         tvVolLabel.setTextSize(13f);
+        tvVolLabel.setPadding(0, pad8 / 2, 0, pad8 / 2);
         layoutOnContainer.addView(tvVolLabel);
 
-        NumberPicker npVol = new NumberPicker(this);
-        npVol.setMinValue(1);
-        npVol.setMaxValue(10);
-        npVol.setValue(existingPlan != null ? existingPlan.optInt("on_volume", 5) : prefs.getVolume());
-        npVol.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
-        layoutOnContainer.addView(npVol);
+        final int[] selectedVol = {
+                MarpacPrefs.clampVolume(existingPlan != null ? existingPlan.optInt("on_volume", 5) : prefs.getVolume())
+        };
+
+        LinearLayout layoutVolControls = new LinearLayout(this);
+        layoutVolControls.setOrientation(LinearLayout.VERTICAL);
+        layoutVolControls.setBackgroundResource(R.drawable.bg_card);
+        layoutVolControls.setPadding(pad12, pad12, pad12, pad12);
+        LinearLayout.LayoutParams volCardLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        volCardLp.setMargins(0, 0, 0, pad8);
+        layoutVolControls.setLayoutParams(volCardLp);
+
+        LinearLayout sliderRow = new LinearLayout(this);
+        sliderRow.setOrientation(LinearLayout.HORIZONTAL);
+        sliderRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        int accentColor = ContextCompat.getColor(this, R.color.mp_accent);
+
+        Button btnVolMinus = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnVolMinus.setText(R.string.speed_down);
+        btnVolMinus.setMinWidth(0);
+        btnVolMinus.setMinimumWidth(0);
+        btnVolMinus.setMinHeight(0);
+        btnVolMinus.setMinimumHeight(0);
+        btnVolMinus.setPadding(0, 0, 0, 0);
+        btnVolMinus.setTextSize(16f);
+        btnVolMinus.setTextColor(ContextCompat.getColor(this, R.color.mp_text_primary));
+        btnVolMinus.setLayoutParams(new LinearLayout.LayoutParams((int) (38 * dp), (int) (36 * dp)));
+
+        SeekBar seekScheduleVol = new SeekBar(this);
+        seekScheduleVol.setMax(9);
+        seekScheduleVol.setProgress(selectedVol[0] - 1);
+        seekScheduleVol.setProgressTintList(ColorStateList.valueOf(accentColor));
+        seekScheduleVol.setThumbTintList(ColorStateList.valueOf(accentColor));
+        seekScheduleVol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button btnVolPlus = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnVolPlus.setText(R.string.speed_up);
+        btnVolPlus.setMinWidth(0);
+        btnVolPlus.setMinimumWidth(0);
+        btnVolPlus.setMinHeight(0);
+        btnVolPlus.setMinimumHeight(0);
+        btnVolPlus.setPadding(0, 0, 0, 0);
+        btnVolPlus.setTextSize(16f);
+        btnVolPlus.setTextColor(ContextCompat.getColor(this, R.color.mp_text_primary));
+        btnVolPlus.setLayoutParams(new LinearLayout.LayoutParams((int) (38 * dp), (int) (36 * dp)));
+
+        TextView tvScheduleVolVal = new TextView(this);
+        tvScheduleVolVal.setText(String.format(Locale.US, "%02d", selectedVol[0]));
+        tvScheduleVolVal.setTextColor(ContextCompat.getColor(this, R.color.mp_text_primary));
+        tvScheduleVolVal.setTextSize(15f);
+        tvScheduleVolVal.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvScheduleVolVal.setGravity(Gravity.END);
+        tvScheduleVolVal.setLayoutParams(new LinearLayout.LayoutParams((int) (30 * dp), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        sliderRow.addView(btnVolMinus);
+        sliderRow.addView(seekScheduleVol);
+        sliderRow.addView(btnVolPlus);
+        sliderRow.addView(tvScheduleVolVal);
+        layoutVolControls.addView(sliderRow);
+        layoutOnContainer.addView(layoutVolControls);
+
+        Runnable applyScheduleVolUi = () -> {
+            int v = selectedVol[0];
+            if (seekScheduleVol.getProgress() != v - 1) {
+                seekScheduleVol.setProgress(v - 1);
+            }
+            tvScheduleVolVal.setText(String.format(Locale.US, "%02d", v));
+        };
+        applyScheduleVolUi.run();
+
+        btnVolMinus.setOnClickListener(v -> {
+            selectedVol[0] = MarpacPrefs.clampVolume(selectedVol[0] - 1);
+            applyScheduleVolUi.run();
+        });
+        btnVolPlus.setOnClickListener(v -> {
+            selectedVol[0] = MarpacPrefs.clampVolume(selectedVol[0] + 1);
+            applyScheduleVolUi.run();
+        });
+        seekScheduleVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                selectedVol[0] = MarpacPrefs.clampVolume(progress + 1);
+                tvScheduleVolVal.setText(String.format(Locale.US, "%02d", selectedVol[0]));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        boolean showVolPicker = !isExistingLocal || existingSetVol;
+        tvVolLabel.setVisibility(showVolPicker ? View.VISIBLE : View.GONE);
+        layoutVolControls.setVisibility(showVolPicker ? View.VISIBLE : View.GONE);
+        cbSetVolume.setOnCheckedChangeListener((cb, checked) -> {
+            tvVolLabel.setVisibility(checked ? View.VISIBLE : View.GONE);
+            layoutVolControls.setVisibility(checked ? View.VISIBLE : View.GONE);
+        });
 
         LinearLayout layoutOnCondSection = new LinearLayout(this);
         layoutOnCondSection.setOrientation(LinearLayout.VERTICAL);
@@ -1461,20 +2524,18 @@ public class MainActivity extends AppCompatActivity {
         tvOnCondTitle.setPadding(0, pad8, 0, 4);
         layoutOnCondSection.addView(tvOnCondTitle);
 
+        TextView tvOnCondPreview = createConditionPreviewView(this, dp);
+        layoutOnCondSection.addView(tvOnCondPreview);
+
         LinearLayout containerOnConds = new LinearLayout(this);
         containerOnConds.setOrientation(LinearLayout.VERTICAL);
         layoutOnCondSection.addView(containerOnConds);
 
         if (existingPlan != null && existingPlan.has("on_conditions")) {
-            loadConditionRows(existingPlan.optJSONArray("on_conditions"), containerOnConds);
+            loadConditionRows(existingPlan.optJSONArray("on_conditions"), containerOnConds, tvOnCondPreview);
         }
 
-        Button btnAddOnCond = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnAddOnCond.setText(R.string.schedule_add_on_cond);
-        btnAddOnCond.setTextSize(12f);
-        btnAddOnCond.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
-        btnAddOnCond.setOnClickListener(v -> addConditionRow(this, containerOnConds, "", "speed", ">=", "5", "", "AND"));
-        layoutOnCondSection.addView(btnAddOnCond);
+        layoutOnCondSection.addView(buildQuickAddConditionRow(containerOnConds, tvOnCondPreview, true, pad8));
 
         layoutOnContainer.addView(layoutOnCondSection);
         root.addView(layoutOnContainer);
@@ -1524,33 +2585,34 @@ public class MainActivity extends AppCompatActivity {
         tvOffCondTitle.setPadding(0, pad8, 0, 4);
         layoutOffCondSection.addView(tvOffCondTitle);
 
+        TextView tvOffCondPreview = createConditionPreviewView(this, dp);
+        layoutOffCondSection.addView(tvOffCondPreview);
+
         LinearLayout containerOffConds = new LinearLayout(this);
         containerOffConds.setOrientation(LinearLayout.VERTICAL);
         layoutOffCondSection.addView(containerOffConds);
 
         if (existingPlan != null && existingPlan.has("off_conditions")) {
-            loadConditionRows(existingPlan.optJSONArray("off_conditions"), containerOffConds);
+            loadConditionRows(existingPlan.optJSONArray("off_conditions"), containerOffConds, tvOffCondPreview);
         }
 
-        Button btnAddOffCond = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnAddOffCond.setText(R.string.schedule_add_off_cond);
-        btnAddOffCond.setTextSize(12f);
-        btnAddOffCond.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
-        btnAddOffCond.setOnClickListener(v -> addConditionRow(this, containerOffConds, "", "speed", "<=", "3", "", "AND"));
-        layoutOffCondSection.addView(btnAddOffCond);
+        layoutOffCondSection.addView(buildQuickAddConditionRow(containerOffConds, tvOffCondPreview, false, pad8));
 
         layoutOffContainer.addView(layoutOffCondSection);
         root.addView(layoutOffContainer);
 
         rgType.setOnCheckedChangeListener((group, checkedId) -> {
             boolean isLocal = (checkedId == rbLocal.getId());
+            tvHwCondHint.setVisibility(isLocal ? View.GONE : View.VISIBLE);
             cbOn.setEnabled(isLocal);
             cbOff.setEnabled(isLocal);
+            cbSetVolume.setEnabled(isLocal);
             layoutOnCondSection.setVisibility(isLocal && cbOn.isChecked() ? View.VISIBLE : View.GONE);
             layoutOffCondSection.setVisibility(isLocal && cbOff.isChecked() ? View.VISIBLE : View.GONE);
             if (!isLocal) {
                 cbOn.setChecked(true);
                 cbOff.setChecked(true);
+                cbSetVolume.setChecked(true);
                 layoutOnContainer.setVisibility(View.VISIBLE);
                 layoutOffContainer.setVisibility(View.VISIBLE);
             }
@@ -1610,7 +2672,7 @@ public class MainActivity extends AppCompatActivity {
                 .setView(sv)
                 .setPositiveButton(R.string.btn_save, (dlg, which) -> saveScheduleFromDialog(
                         editId, rbLocal.isChecked(), cbOn.isChecked(), cbOff.isChecked(),
-                        onTime, offTime, npVol.getValue(), dayBoxes, containerOnConds, containerOffConds))
+                        onTime, offTime, cbSetVolume.isChecked(), selectedVol[0], dayBoxes, containerOnConds, containerOffConds))
                 .setNegativeButton(R.string.btn_cancel, null)
                 .create();
         dialog.show();
@@ -1619,6 +2681,48 @@ public class MainActivity extends AppCompatActivity {
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+    }
+
+    private LinearLayout buildQuickAddConditionRow(LinearLayout targetContainer, TextView tvPreview, boolean isOnSection, int pad8) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, pad8 / 2, 0, pad8 / 2);
+
+        Button btnPower = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnPower.setText(R.string.schedule_add_cond_power);
+        btnPower.setTextSize(11f);
+        btnPower.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+        btnPower.setPadding(4, 0, 4, 0);
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp1.setMarginEnd(pad8 / 2);
+        btnPower.setLayoutParams(lp1);
+        btnPower.setOnClickListener(v -> addConditionRow(
+                this, targetContainer, tvPreview, "", "power", "==", isOnSection ? "OFF" : "ON", "", "AND"));
+
+        Button btnSpeed = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnSpeed.setText(R.string.schedule_add_cond_speed);
+        btnSpeed.setTextSize(11f);
+        btnSpeed.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+        btnSpeed.setPadding(4, 0, 4, 0);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.setMarginEnd(pad8 / 2);
+        btnSpeed.setLayoutParams(lp2);
+        btnSpeed.setOnClickListener(v -> addConditionRow(
+                this, targetContainer, tvPreview, "", "speed", isOnSection ? ">=" : "<=", isOnSection ? "5" : "3", "", "AND"));
+
+        Button btnTimer = new Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnTimer.setText(R.string.schedule_add_cond_timer);
+        btnTimer.setTextSize(11f);
+        btnTimer.setTextColor(ContextCompat.getColor(this, R.color.mp_accent));
+        btnTimer.setPadding(4, 0, 4, 0);
+        btnTimer.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        btnTimer.setOnClickListener(v -> addConditionRow(
+                this, targetContainer, tvPreview, "", "timer", "==", "INACTIVE", "", "AND"));
+
+        row.addView(btnPower);
+        row.addView(btnSpeed);
+        row.addView(btnTimer);
+        return row;
     }
 
     private CheckBox createDayCheckbox(String label, boolean checked) {
@@ -1631,12 +2735,12 @@ public class MainActivity extends AppCompatActivity {
         return cb;
     }
 
-    private void loadConditionRows(JSONArray cArr, LinearLayout container) {
+    private void loadConditionRows(JSONArray cArr, LinearLayout container, TextView tvPreview) {
         if (cArr == null) return;
         for (int c = 0; c < cArr.length(); c++) {
             try {
                 JSONObject co = cArr.getJSONObject(c);
-                addConditionRow(this, container,
+                addConditionRow(this, container, tvPreview,
                         co.optString("open_paren", ""),
                         co.optString("var", "speed"),
                         co.optString("op", "=="),
@@ -1646,40 +2750,34 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
         }
+        refreshConditionSection(container, tvPreview);
     }
 
     private JSONArray serializeConditions(LinearLayout container) {
         JSONArray condArr = new JSONArray();
         for (int k = 0; k < container.getChildCount(); k++) {
             View r = container.getChildAt(k);
-            Object[] tag = (Object[]) r.getTag();
-            if (tag != null && tag.length == 7) {
-                Spinner spOpenParen = (Spinner) tag[0];
-                Spinner spVar = (Spinner) tag[1];
-                Spinner spOp = (Spinner) tag[2];
-                Spinner spValPower = (Spinner) tag[3];
-                Spinner spValSpeed = (Spinner) tag[4];
-                Spinner spCloseParen = (Spinner) tag[5];
-                Spinner spLogicOp = (Spinner) tag[6];
-
-                boolean isPower = (spVar.getSelectedItemPosition() == 1);
-                String valStr = isPower
-                        ? (spValPower.getSelectedItem() != null ? spValPower.getSelectedItem().toString() : "OFF")
-                        : (spValSpeed.getSelectedItem() != null ? spValSpeed.getSelectedItem().toString() : "5");
-
-                String openParenStr = (spOpenParen.getSelectedItem() != null && !"none".equalsIgnoreCase(spOpenParen.getSelectedItem().toString()))
-                        ? spOpenParen.getSelectedItem().toString() : "";
-                String closeParenStr = (spCloseParen.getSelectedItem() != null && !"none".equalsIgnoreCase(spCloseParen.getSelectedItem().toString()))
-                        ? spCloseParen.getSelectedItem().toString() : "";
+            Object tag = r.getTag();
+            if (tag instanceof ConditionItemView) {
+                ConditionItemView item = (ConditionItemView) tag;
+                String varKey = item.selectedVar;
+                String valStr;
+                if ("power".equals(varKey)) {
+                    valStr = item.spValPower.getSelectedItem() != null ? item.spValPower.getSelectedItem().toString() : "OFF";
+                } else if ("timer".equals(varKey)) {
+                    valStr = item.spValTimer.getSelectedItemPosition() == 0 ? "ACTIVE" : "INACTIVE";
+                } else {
+                    valStr = item.spValSpeed.getSelectedItem() != null ? item.spValSpeed.getSelectedItem().toString() : "5";
+                }
 
                 try {
                     JSONObject cObj = new JSONObject();
-                    cObj.put("open_paren", openParenStr);
-                    cObj.put("var", isPower ? "power" : "speed");
-                    cObj.put("op", spOp.getSelectedItem() != null ? spOp.getSelectedItem().toString() : "==");
+                    cObj.put("open_paren", item.openParen);
+                    cObj.put("var", varKey);
+                    cObj.put("op", item.spOp.getSelectedItem() != null ? item.spOp.getSelectedItem().toString() : "==");
                     cObj.put("val", valStr);
-                    cObj.put("close_paren", closeParenStr);
-                    cObj.put("logic_op", spLogicOp.getSelectedItem() != null ? spLogicOp.getSelectedItem().toString() : "AND");
+                    cObj.put("close_paren", item.closeParen);
+                    cObj.put("logic_op", item.logicOp);
                     condArr.put(cObj);
                 } catch (Exception ignored) {
                 }
@@ -1690,7 +2788,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void saveScheduleFromDialog(
             int editId, boolean isLocal, boolean wantsOn, boolean wantsOff,
-            int[] onTime, int[] offTime, int volume, CheckBox[] dayBoxes,
+            int[] onTime, int[] offTime, boolean setVolume, int volume, CheckBox[] dayBoxes,
             LinearLayout containerOnConds, LinearLayout containerOffConds) {
         if (isLocal && !wantsOn && !wantsOff) {
             Toast.makeText(this, R.string.schedule_err_on_off, Toast.LENGTH_SHORT).show();
@@ -1729,6 +2827,7 @@ public class MainActivity extends AppCompatActivity {
             plan.put("on_enabled", wantsOn);
             plan.put("on_hour", onTime[0]);
             plan.put("on_minute", onTime[1]);
+            plan.put("on_set_volume", !isLocal || setVolume);
             plan.put("on_volume", volume);
             plan.put("off_enabled", wantsOff);
             plan.put("off_hour", offTime[0]);

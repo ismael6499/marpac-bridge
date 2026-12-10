@@ -94,6 +94,8 @@ public class ScheduleAlarmReceiver extends BroadcastReceiver {
                 } else {
                     addLog(context, "Today is active and conditions met. Executing command: " + (alarmType == 0 ? "ON" : "OFF"));
 
+                    new com.nitsu.marpacbridge.data.MarpacPrefs(context).beginBleCommand();
+
                     Intent serviceIntent = new Intent(context, BLEService.class);
                     serviceIntent.setAction(BLEService.ACTION_EXECUTE);
                     serviceIntent.putExtra("mac_address", mac);
@@ -102,12 +104,15 @@ public class ScheduleAlarmReceiver extends BroadcastReceiver {
                     SharedPreferences.Editor editor = prefs.edit();
 
                     if (alarmType == 0) {
+                        boolean setVolume = target.optBoolean("on_set_volume", true);
                         int volume = target.optInt("on_volume", 5);
                         serviceIntent.putExtra("command", "power");
                         serviceIntent.putExtra("state", 1);
-                        serviceIntent.putExtra("level", volume);
                         editor.putInt("last_power_state", 1);
-                        editor.putInt("last_volume", volume);
+                        if (setVolume && volume >= 1 && volume <= 10) {
+                            serviceIntent.putExtra("level", volume);
+                            editor.putInt("last_volume", volume);
+                        }
                     } else {
                         serviceIntent.putExtra("command", "power");
                         serviceIntent.putExtra("state", 0);
@@ -265,6 +270,41 @@ public class ScheduleAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    /**
+     * Re-arms all enabled local schedule alarms from persisted preferences.
+     */
+    public static void rescheduleAllEnabledLocal(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("MarpacBridgePrefs", Context.MODE_PRIVATE);
+        String schedulesJson = prefs.getString("schedules_json", "[]");
+        int restored = 0;
+        try {
+            JSONArray arr = new JSONArray(schedulesJson);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject obj = arr.optJSONObject(i);
+                if (obj == null) continue;
+                int id = obj.optInt("id", -1);
+                if (id == -1) continue;
+                boolean enabled = obj.optBoolean("enabled", true);
+                boolean isLocal = "local".equals(obj.optString("type"));
+                if (enabled && isLocal) {
+                    if (obj.optBoolean("on_enabled", true)) {
+                        scheduleAlarm(context, id * 10, obj.optInt("on_hour", 22), obj.optInt("on_minute", 0));
+                        restored++;
+                    }
+                    if (obj.optBoolean("off_enabled", true)) {
+                        scheduleAlarm(context, id * 10 + 1, obj.optInt("off_hour", 7), obj.optInt("off_minute", 0));
+                        restored++;
+                    }
+                }
+            }
+            if (restored > 0) {
+                addLog(context, "Restored " + restored + " local schedule alarm(s).");
+            }
+        } catch (Exception e) {
+            addLog(context, "Failed restoring local alarms: " + e.getMessage());
+        }
+    }
+
     private static class BooleanExpressionEvaluator {
         private final List<String> tokens;
         private int pos = 0;
@@ -350,12 +390,20 @@ public class ScheduleAlarmReceiver extends BroadcastReceiver {
                 String val = cond.getString("val");
 
                 boolean match = false;
-                if ("power".equals(var)) {
+                if ("power".equalsIgnoreCase(var)) {
                     int expectedPower = "ON".equalsIgnoreCase(val) ? 1 : 0;
                     if ("==".equals(op)) {
                         match = (currentPower == expectedPower);
                     } else if ("!=".equals(op)) {
                         match = (currentPower != expectedPower);
+                    }
+                } else if ("timer".equalsIgnoreCase(var)) {
+                    boolean timerActive = new com.nitsu.marpacbridge.data.MarpacPrefs(context).isTimerActive();
+                    boolean expectedActive = "ACTIVE".equalsIgnoreCase(val) || "ON".equalsIgnoreCase(val);
+                    if ("==".equals(op)) {
+                        match = (timerActive == expectedActive);
+                    } else if ("!=".equals(op)) {
+                        match = (timerActive != expectedActive);
                     }
                 } else if ("speed".equalsIgnoreCase(var) || "volumen".equalsIgnoreCase(var)) {
                     int currentVal = currentSpeed;

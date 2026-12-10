@@ -38,6 +38,13 @@ public final class WearProtocol {
         public String unitNumber = "";
         public String lastUpdate = "";
         public String languageTag = "";
+        public long timerEndAtMs = 0L;
+        public String timerAction = "";
+        public int[] timerPresets = new int[]{30, 60, 90};
+        public int timerCustomMinutes = 45;
+        public String cmdStatus = "";
+        public String cmdErrorReason = "";
+        public long cmdStatusTs = 0L;
         public long updatedAtMs;
         public List<ScheduleSummary> schedules = new ArrayList<>();
     }

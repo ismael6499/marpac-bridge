@@ -36,6 +36,23 @@ public class MarpacPrefs {
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_LANGUAGE_TAG = "language_tag";
     private static final String KEY_LAST_UPDATE = "last_update_str";
+    private static final String KEY_TIMER_END_MS = "timer_end_ms";
+    private static final String KEY_TIMER_ACTION = "timer_action";
+    private static final String KEY_TIMER_CUSTOM_MINS = "timer_custom_minutes";
+    private static final String KEY_TIMER_PRESETS_LIST = "timer_presets_list";
+    private static final String KEY_TIMER_PRESET_1 = "timer_preset_1";
+    private static final String KEY_TIMER_PRESET_2 = "timer_preset_2";
+    private static final String KEY_TIMER_PRESET_3 = "timer_preset_3";
+    private static final String KEY_CONFIRMED_POWER = "confirmed_power_state";
+    private static final String KEY_CONFIRMED_VOLUME = "confirmed_volume";
+    private static final String KEY_CMD_STATUS = "cmd_status";
+    private static final String KEY_CMD_ERROR_REASON = "cmd_error_reason";
+    private static final String KEY_CMD_STATUS_TS = "cmd_status_ts";
+
+    public static final String CMD_IDLE = "";
+    public static final String CMD_PROGRESS = "PROGRESS";
+    public static final String CMD_OK = "OK";
+    public static final String CMD_ERROR = "ERROR";
 
     private final SharedPreferences prefs;
 
@@ -172,5 +189,170 @@ public class MarpacPrefs {
         String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
         prefs.edit().putString(KEY_LAST_UPDATE, now).apply();
         return now;
+    }
+
+    public long getTimerEndAtMs() {
+        return prefs.getLong(KEY_TIMER_END_MS, 0L);
+    }
+
+    public boolean isTimerActive() {
+        return getTimerEndAtMs() > System.currentTimeMillis();
+    }
+
+    public String getTimerAction() {
+        String act = prefs.getString(KEY_TIMER_ACTION, "");
+        return "on".equalsIgnoreCase(act) ? "on" : "off";
+    }
+
+    public void setTimer(long endAtMs, String action) {
+        String normAction = "on".equalsIgnoreCase(action) ? "on" : "off";
+        prefs.edit()
+                .putLong(KEY_TIMER_END_MS, Math.max(0L, endAtMs))
+                .putString(KEY_TIMER_ACTION, normAction)
+                .commit();
+    }
+
+    public void clearTimer() {
+        prefs.edit()
+                .putLong(KEY_TIMER_END_MS, 0L)
+                .putString(KEY_TIMER_ACTION, "")
+                .commit();
+    }
+
+    public static int clampTimerMinutes(int minutes) {
+        return Math.max(1, Math.min(1440, minutes));
+    }
+
+    public int getTimerCustomMinutes() {
+        return clampTimerMinutes(prefs.getInt(KEY_TIMER_CUSTOM_MINS, 45));
+    }
+
+    public void setTimerCustomMinutes(int minutes) {
+        prefs.edit().putInt(KEY_TIMER_CUSTOM_MINS, clampTimerMinutes(minutes)).commit();
+    }
+
+    public int[] getTimerPresets() {
+        if (prefs.contains(KEY_TIMER_PRESETS_LIST)) {
+            String raw = prefs.getString(KEY_TIMER_PRESETS_LIST, "");
+            if (TextUtils.isEmpty(raw)) {
+                return new int[0];
+            }
+            String[] parts = raw.split(",");
+            java.util.List<Integer> list = new java.util.ArrayList<>();
+            for (String part : parts) {
+                try {
+                    int v = Integer.parseInt(part.trim());
+                    if (v >= 1 && v <= 1440) {
+                        list.add(v);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            int[] out = new int[list.size()];
+            for (int i = 0; i < list.size(); i++) {
+                out[i] = list.get(i);
+            }
+            return out;
+        }
+        return new int[]{
+                clampTimerMinutes(prefs.getInt(KEY_TIMER_PRESET_1, 30)),
+                clampTimerMinutes(prefs.getInt(KEY_TIMER_PRESET_2, 60)),
+                clampTimerMinutes(prefs.getInt(KEY_TIMER_PRESET_3, 90))
+        };
+    }
+
+    public void setTimerPresets(int[] presets) {
+        if (presets == null || presets.length == 0) {
+            prefs.edit().putString(KEY_TIMER_PRESETS_LIST, "").commit();
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int p : presets) {
+            int clamped = clampTimerMinutes(p);
+            if (sb.length() > 0) sb.append(",");
+            sb.append(clamped);
+        }
+        prefs.edit().putString(KEY_TIMER_PRESETS_LIST, sb.toString()).commit();
+    }
+
+    public int getConfirmedPowerStateInt() {
+        return prefs.contains(KEY_CONFIRMED_POWER)
+                ? prefs.getInt(KEY_CONFIRMED_POWER, 0)
+                : getPowerStateInt();
+    }
+
+    public int getConfirmedVolume() {
+        return prefs.contains(KEY_CONFIRMED_VOLUME)
+                ? clampVolume(prefs.getInt(KEY_CONFIRMED_VOLUME, 5))
+                : getVolume();
+    }
+
+    /**
+     * Snapshots the last confirmed hardware state (if not already recorded) and marks a BLE command in flight.
+     */
+    public void beginBleCommand() {
+        SharedPreferences.Editor ed = prefs.edit();
+        if (!prefs.contains(KEY_CONFIRMED_POWER)) {
+            ed.putInt(KEY_CONFIRMED_POWER, getPowerStateInt());
+        }
+        if (!prefs.contains(KEY_CONFIRMED_VOLUME)) {
+            ed.putInt(KEY_CONFIRMED_VOLUME, getVolume());
+        }
+        ed.putString(KEY_CMD_STATUS, CMD_PROGRESS);
+        ed.putString(KEY_CMD_ERROR_REASON, "");
+        ed.putLong(KEY_CMD_STATUS_TS, System.currentTimeMillis());
+        ed.commit();
+    }
+
+    /**
+     * Promotes the current optimistic state to confirmed after GATT Write Response succeeds.
+     */
+    public void confirmBleCommandSuccess() {
+        prefs.edit()
+                .putInt(KEY_CONFIRMED_POWER, getPowerStateInt())
+                .putInt(KEY_CONFIRMED_VOLUME, getVolume())
+                .putString(KEY_CMD_STATUS, CMD_OK)
+                .putString(KEY_CMD_ERROR_REASON, "")
+                .putLong(KEY_CMD_STATUS_TS, System.currentTimeMillis())
+                .commit();
+    }
+
+    /**
+     * Restores the last confirmed power and volume if a BLE command fails, and records the failure reason.
+     */
+    public boolean rollbackBleCommandFailure(String reason) {
+        int confirmedPower = getConfirmedPowerStateInt();
+        int confirmedVol = getConfirmedVolume();
+        boolean changed = (getPowerStateInt() != confirmedPower) || (getVolume() != confirmedVol);
+        prefs.edit()
+                .putInt(KEY_POWER, confirmedPower)
+                .putInt(KEY_VOLUME, confirmedVol)
+                .putInt(KEY_CONFIRMED_POWER, confirmedPower)
+                .putInt(KEY_CONFIRMED_VOLUME, confirmedVol)
+                .putString(KEY_CMD_STATUS, CMD_ERROR)
+                .putString(KEY_CMD_ERROR_REASON, reason == null ? "ble_fail" : reason)
+                .putLong(KEY_CMD_STATUS_TS, System.currentTimeMillis())
+                .commit();
+        return changed;
+    }
+
+    public void clearCmdStatus() {
+        prefs.edit()
+                .putString(KEY_CMD_STATUS, CMD_IDLE)
+                .putString(KEY_CMD_ERROR_REASON, "")
+                .putLong(KEY_CMD_STATUS_TS, System.currentTimeMillis())
+                .commit();
+    }
+
+    public String getCmdStatus() {
+        return prefs.getString(KEY_CMD_STATUS, CMD_IDLE);
+    }
+
+    public String getCmdErrorReason() {
+        return prefs.getString(KEY_CMD_ERROR_REASON, "");
+    }
+
+    public long getCmdStatusTs() {
+        return prefs.getLong(KEY_CMD_STATUS_TS, 0L);
     }
 }

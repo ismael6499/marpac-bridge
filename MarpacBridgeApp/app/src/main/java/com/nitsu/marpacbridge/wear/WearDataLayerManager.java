@@ -67,6 +67,18 @@ public final class WearDataLayerManager {
         p.unitNumber = prefs.isUnitQueried() ? prefs.getUnitNumber() : "";
         p.lastUpdate = prefs.getLastUpdate();
         p.languageTag = prefs.getLanguageTag();
+        if (prefs.isTimerActive()) {
+            p.timerEndAtMs = prefs.getTimerEndAtMs();
+            p.timerAction = prefs.getTimerAction();
+        } else {
+            p.timerEndAtMs = 0L;
+            p.timerAction = "";
+        }
+        p.timerPresets = prefs.getTimerPresets();
+        p.timerCustomMinutes = prefs.getTimerCustomMinutes();
+        p.cmdStatus = prefs.getCmdStatus();
+        p.cmdErrorReason = prefs.getCmdErrorReason();
+        p.cmdStatusTs = prefs.getCmdStatusTs();
         p.updatedAtMs = System.currentTimeMillis();
 
         try {

@@ -47,6 +47,12 @@ public class BLEService extends Service {
     /** Emitted to indicate command execution state for the UI badge. */
     public static final String ACTION_CMD_STATE = "com.nitsu.marpacbridge.ACTION_CMD_STATE";
     public static final String EXTRA_CMD_STATE = "cmd_state"; // values: "PROGRESS" | "OK" | "ERROR"
+    public static final String EXTRA_CMD_ERROR_REASON = "cmd_error_reason";
+
+    private static final int MAX_CONNECT_RETRIES = 2;
+    private static final int MAX_WRITE_RETRIES = 2;
+    private static final long CONNECT_TIMEOUT_MS = 5000L;
+    private static final long COMMAND_WATCHDOG_MS = 22000L;
 
     private BroadcastReceiver bondStateReceiver;
     private boolean isBondReceiverRegistered = false;
@@ -73,10 +79,13 @@ public class BLEService extends Service {
     private boolean isConnecting = false;
     private boolean isConnected = false;
     private int retryCount = 0;
+    private int writeRetryCount = 0;
 
     private Looper serviceLooper;
     private Handler serviceHandler;
     private final Runnable disconnectRunnable = this::disconnectGatt;
+    private final Runnable connectTimeoutRunnable = this::handleConnectTimeout;
+    private final Runnable commandWatchdogRunnable = this::handleCommandWatchdog;
 
     private static final String NOTIF_CHANNEL_ID = "marpac_ble_channel";
     private static final int NOTIF_ID = 1001;
@@ -158,6 +167,10 @@ public class BLEService extends Service {
 
             if (mac == null || mac.isEmpty() || "AA:BB:CC:DD:EE:FF".equals(mac)) {
                 broadcastStatus("Error: Invalid MAC");
+                com.nitsu.marpacbridge.data.MarpacPrefs prefs = new com.nitsu.marpacbridge.data.MarpacPrefs(this);
+                prefs.rollbackBleCommandFailure("no_mac");
+                broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_ERROR, "no_mac");
+                com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, true);
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -167,19 +180,31 @@ public class BLEService extends Service {
 
             serviceHandler.post(() -> {
                 addLog("New command received: " + command);
-                broadcastCmdState("PROGRESS");
-                
+
                 if ("disconnect".equals(command)) {
                     addLog("Manual disconnect requested.");
+                    new com.nitsu.marpacbridge.data.MarpacPrefs(this).clearCmdStatus();
+                    broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_IDLE, "");
                     disconnectGatt();
                     return;
                 }
-                
+
                 if ("unpair".equals(command)) {
                     addLog("Manual unpair (removeBond) requested.");
+                    new com.nitsu.marpacbridge.data.MarpacPrefs(this).clearCmdStatus();
+                    broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_IDLE, "");
                     unpairDevice();
                     return;
                 }
+
+                com.nitsu.marpacbridge.data.MarpacPrefs prefs = new com.nitsu.marpacbridge.data.MarpacPrefs(this);
+                if (!com.nitsu.marpacbridge.data.MarpacPrefs.CMD_PROGRESS.equals(prefs.getCmdStatus())) {
+                    prefs.beginBleCommand();
+                }
+                retryCount = 0;
+                writeRetryCount = 0;
+                armCommandWatchdog();
+                broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_PROGRESS, "");
                 
                 // Update unit number in memory if valid
                 if (newUnit != null && !newUnit.isEmpty() && !"Not Queried".equals(newUnit) && !"0000".equals(newUnit)) {
@@ -241,7 +266,6 @@ public class BLEService extends Service {
                     .edit()
                     .putInt("last_power_state", state)
                     .apply();
-                notifyStateChange();
                 break;
 
             case "volume":
@@ -332,11 +356,6 @@ public class BLEService extends Service {
         getSharedPreferences("MarpacBridgePrefs", MODE_PRIVATE)
                 .edit().putInt("last_volume", toLevel).apply();
         addLog("Volume set to: " + toLevel);
-        notifyStateChange();
-    }
-
-    private void notifyStateChange() {
-        com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, false);
     }
 
     private synchronized void processQueue() {
@@ -383,20 +402,31 @@ public class BLEService extends Service {
             try {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
                     addLog("Writing command: " + payload);
-                    bluetoothGatt.writeCharacteristic(writeCharacteristic);
+                    armCommandWatchdog();
+                    boolean started = bluetoothGatt.writeCharacteristic(writeCharacteristic);
+                    if (!started) {
+                        addLog("Error: writeCharacteristic returned false.");
+                        isWriting = false;
+                        handleWriteFailure();
+                    }
                 } else {
                     addLog("Error: Missing BT Connect Permission");
-                    stopSelf();
+                    failCommandAndDisconnect("no_perm");
                 }
             } catch (SecurityException e) {
                 addLog("Security Error writing BLE: " + e.getMessage());
-                stopSelf();
+                failCommandAndDisconnect("no_perm");
             }
         }
     }
 
     private void connectGatt() {
         if (isConnecting) return;
+        if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
+            addLog("Error: Bluetooth adapter is disabled.");
+            failCommandAndDisconnect("bt_off");
+            return;
+        }
         isConnecting = true;
         broadcastStatus("Connecting...");
         addLog("Connecting to MAC: " + deviceMacAddress + "...");
@@ -404,18 +434,85 @@ public class BLEService extends Service {
         BluetoothDevice device = bluetoothAdapter.getRemoteDevice(deviceMacAddress);
         try {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+                serviceHandler.removeCallbacks(connectTimeoutRunnable);
+                serviceHandler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     bluetoothGatt = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
                 } else {
                     bluetoothGatt = device.connectGatt(this, false, gattCallback);
                 }
+                if (bluetoothGatt == null) {
+                    addLog("connectGatt returned null.");
+                    handleConnectTimeout();
+                }
             } else {
                 addLog("Error: No BT Connect Permission");
-                stopSelf();
+                failCommandAndDisconnect("no_perm");
             }
         } catch (SecurityException e) {
             addLog("Security Error connecting BLE: " + e.getMessage());
-            stopSelf();
+            failCommandAndDisconnect("no_perm");
+        }
+    }
+
+    private synchronized void handleConnectTimeout() {
+        if (!isConnecting) return;
+        addLog("BLE connect attempt timed out after " + CONNECT_TIMEOUT_MS + "ms.");
+        isConnecting = false;
+        isConnected = false;
+        if (!commandQueue.isEmpty() && retryCount < MAX_CONNECT_RETRIES) {
+            retryCount++;
+            broadcastStatus("Retrying... (" + retryCount + "/" + MAX_CONNECT_RETRIES + ")");
+            addLog("Retrying BLE connection in 800ms. Attempt: " + retryCount);
+            closeGattInstance();
+            serviceHandler.postDelayed(this::connectGatt, 800);
+        } else {
+            failCommandAndDisconnect("out_of_range");
+        }
+    }
+
+    private synchronized void handleCommandWatchdog() {
+        if (!commandQueue.isEmpty() || isConnecting || isWriting) {
+            addLog("BLE command watchdog timed out.");
+            failCommandAndDisconnect("out_of_range");
+        }
+    }
+
+    private void armCommandWatchdog() {
+        serviceHandler.removeCallbacks(commandWatchdogRunnable);
+        serviceHandler.postDelayed(commandWatchdogRunnable, COMMAND_WATCHDOG_MS);
+    }
+
+    private void cancelTimeouts() {
+        serviceHandler.removeCallbacks(connectTimeoutRunnable);
+        serviceHandler.removeCallbacks(commandWatchdogRunnable);
+    }
+
+    private synchronized void confirmCommandAndBroadcastOk() {
+        cancelTimeouts();
+        new com.nitsu.marpacbridge.data.MarpacPrefs(this).confirmBleCommandSuccess();
+        broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_OK, "");
+        com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, true);
+    }
+
+    private synchronized void failCommandAndDisconnect(String reason) {
+        cancelTimeouts();
+        retryCount = 0;
+        writeRetryCount = 0;
+        commandQueue.clear();
+        new com.nitsu.marpacbridge.data.MarpacPrefs(this).rollbackBleCommandFailure(reason);
+        broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_ERROR, reason);
+        com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, true);
+        disconnectGatt();
+    }
+
+    private synchronized void handleWriteFailure() {
+        if (!commandQueue.isEmpty() && writeRetryCount < MAX_WRITE_RETRIES) {
+            writeRetryCount++;
+            addLog("Retrying BLE write (" + writeRetryCount + "/" + MAX_WRITE_RETRIES + ")...");
+            serviceHandler.postDelayed(this::processQueue, 300);
+        } else {
+            failCommandAndDisconnect("write_failed");
         }
     }
 
@@ -463,12 +560,14 @@ public class BLEService extends Service {
                 } catch (SecurityException ignored) {}
             } else {
                 addLog("Error: Custom Write Characteristic not found!");
-                disconnectGatt();
+                if (!commandQueue.isEmpty()) failCommandAndDisconnect("write_failed");
+                else disconnectGatt();
             }
         } else {
             addLog("Error: Custom Serial Service NOT found on device!");
             broadcastStatus("Error: Service not found");
-            disconnectGatt();
+            if (!commandQueue.isEmpty()) failCommandAndDisconnect("write_failed");
+            else disconnectGatt();
         }
     }
 
@@ -516,9 +615,10 @@ public class BLEService extends Service {
         sendBroadcast(intent);
     }
 
-    private void broadcastCmdState(String state) {
+    private void broadcastCmdState(String state, String errorReason) {
         Intent intent = new Intent(ACTION_CMD_STATE);
         intent.putExtra(EXTRA_CMD_STATE, state);
+        intent.putExtra(EXTRA_CMD_ERROR_REASON, errorReason == null ? "" : errorReason);
         intent.setPackage(getPackageName());
         sendBroadcast(intent);
     }
@@ -534,20 +634,21 @@ public class BLEService extends Service {
     private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+            serviceHandler.removeCallbacks(connectTimeoutRunnable);
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 addLog("GATT connection status error: status=" + status + ", newState=" + newState);
                 isConnecting = false;
                 isConnected = false;
-                if (!commandQueue.isEmpty() && retryCount < 5) {
+                if (!commandQueue.isEmpty() && retryCount < MAX_CONNECT_RETRIES) {
                     retryCount++;
-                    broadcastStatus("Retrying... (" + retryCount + "/5)");
-                    addLog("Connection failed. Retrying in 1.5s. Attempt: " + retryCount);
+                    broadcastStatus("Retrying... (" + retryCount + "/" + MAX_CONNECT_RETRIES + ")");
+                    addLog("Connection failed. Retrying in 800ms. Attempt: " + retryCount);
                     closeGattInstance();
-                    serviceHandler.postDelayed(BLEService.this::connectGatt, 1500);
+                    serviceHandler.postDelayed(BLEService.this::connectGatt, 800);
+                } else if (!commandQueue.isEmpty()) {
+                    failCommandAndDisconnect("out_of_range");
                 } else {
-                    if (!commandQueue.isEmpty()) broadcastCmdState("ERROR");
                     retryCount = 0;
-                    commandQueue.clear();
                     disconnectGatt();
                 }
                 return;
@@ -559,6 +660,7 @@ public class BLEService extends Service {
                 retryCount = 0;
                 broadcastStatus("Connected");
                 addLog("GATT Connected! status=" + status + ". Discovering services...");
+                armCommandWatchdog();
                 try {
                     if (ContextCompat.checkSelfPermission(BLEService.this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
                         gatt.discoverServices();
@@ -568,16 +670,16 @@ public class BLEService extends Service {
                 addLog("GATT Disconnected! status=" + status + ", newState=" + newState);
                 isConnecting = false;
                 isConnected = false;
-                if (!commandQueue.isEmpty() && retryCount < 5) {
+                if (!commandQueue.isEmpty() && retryCount < MAX_CONNECT_RETRIES) {
                     retryCount++;
-                    broadcastStatus("Retrying... (" + retryCount + "/5)");
-                    addLog("Connection failed or lost. Retrying in 1.5s. Attempt: " + retryCount);
+                    broadcastStatus("Retrying... (" + retryCount + "/" + MAX_CONNECT_RETRIES + ")");
+                    addLog("Connection failed or lost. Retrying in 800ms. Attempt: " + retryCount);
                     closeGattInstance();
-                    serviceHandler.postDelayed(BLEService.this::connectGatt, 1500);
+                    serviceHandler.postDelayed(BLEService.this::connectGatt, 800);
+                } else if (!commandQueue.isEmpty()) {
+                    failCommandAndDisconnect("out_of_range");
                 } else {
-                    if (!commandQueue.isEmpty()) broadcastCmdState("ERROR");
                     retryCount = 0;
-                    commandQueue.clear();
                     disconnectGatt();
                 }
             }
@@ -620,7 +722,8 @@ public class BLEService extends Service {
                 enableNotifications(gatt);
             } else {
                 addLog("onServicesDiscovered failed with status: " + status);
-                disconnectGatt();
+                if (!commandQueue.isEmpty()) failCommandAndDisconnect("out_of_range");
+                else disconnectGatt();
             }
         }
 
@@ -656,18 +759,21 @@ public class BLEService extends Service {
             synchronized (BLEService.this) {
                 isWriting = false;
                 if (status == BluetoothGatt.GATT_SUCCESS) {
-                    addLog("BLE write success! characteristic=" + characteristic.getUuid().toString());
+                    writeRetryCount = 0;
+                    addLog("BLE write ACK received! characteristic=" + characteristic.getUuid().toString());
                     commandQueue.poll();
-                    // Signal OK only when queue is fully drained
                     if (commandQueue.isEmpty()) {
-                        broadcastCmdState("OK");
+                        confirmCommandAndBroadcastOk();
+                        serviceHandler.postDelayed(BLEService.this::processQueue, 300);
+                    } else {
+                        armCommandWatchdog();
+                        serviceHandler.postDelayed(BLEService.this::processQueue, 300);
                     }
                 } else {
                     addLog("BLE write failed! status=" + status + ", char=" + characteristic.getUuid().toString());
-                    broadcastCmdState("ERROR");
+                    handleWriteFailure();
                 }
             }
-            serviceHandler.postDelayed(BLEService.this::processQueue, 300);
         }
 
         @Override
@@ -705,6 +811,7 @@ public class BLEService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        cancelTimeouts();
         disconnectGatt();
         if (isBondReceiverRegistered && bondStateReceiver != null) {
             try {

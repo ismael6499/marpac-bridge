@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Location Permissions (Required for BLE Scan on older versions) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -94,6 +96,21 @@
         <receiver
             android:name=".ScheduleAlarmReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".TimerAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".BootAndAlarmRestoreReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

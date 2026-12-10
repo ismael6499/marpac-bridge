@@ -42,16 +42,25 @@ public class MarpacWearTileService extends TileService {
 
         if (ID_TOGGLE_POWER.equals(clicked)) {
             state.powerOn = !state.powerOn;
+            state.cmdStatus = "PROGRESS";
+            state.cmdErrorReason = "";
+            state.cmdStatusTs = System.currentTimeMillis();
             prefs.saveState(state);
             WatchDataClient.sendCommand(this, "power_toggle", "");
         } else if (ID_VOL_DOWN.equals(clicked)) {
             int next = Math.max(1, state.volume - 1);
             state.volume = next;
+            state.cmdStatus = "PROGRESS";
+            state.cmdErrorReason = "";
+            state.cmdStatusTs = System.currentTimeMillis();
             prefs.saveState(state);
             WatchDataClient.sendCommand(this, "volume", String.valueOf(next));
         } else if (ID_VOL_UP.equals(clicked)) {
             int next = Math.min(10, state.volume + 1);
             state.volume = next;
+            state.cmdStatus = "PROGRESS";
+            state.cmdErrorReason = "";
+            state.cmdStatusTs = System.currentTimeMillis();
             prefs.saveState(state);
             WatchDataClient.sendCommand(this, "volume", String.valueOf(next));
         } else {
@@ -61,14 +70,41 @@ public class MarpacWearTileService extends TileService {
         String header = state.powerOn
                 ? getString(R.string.tile_header_on, state.deviceName, state.volume)
                 : getString(R.string.tile_header_off, state.deviceName);
+        long remMs = state.timerEndAtMs - System.currentTimeMillis();
+        if (state.timerEndAtMs > 0L && remMs > 0L) {
+            int minsLeft = (int) Math.max(1L, (remMs + 59_999L) / 60_000L);
+            String act = "on".equals(state.timerAction)
+                    ? getString(R.string.wear_state_on)
+                    : getString(R.string.wear_state_off);
+            String triggerAt = java.time.Instant.ofEpochMilli(state.timerEndAtMs)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            header = getString(R.string.tile_header_timer_fmt, header, act, minsLeft, triggerAt);
+        }
+
+        String statusBadge = "";
+        int statusColor = 0xFF94A3B8;
+        long statusAgeMs = System.currentTimeMillis() - state.cmdStatusTs;
+        if ("PROGRESS".equals(state.cmdStatus) && statusAgeMs < 25000L) {
+            statusBadge = " • " + getString(R.string.tile_status_sending);
+            statusColor = 0xFFF59E0B;
+        } else if ("OK".equals(state.cmdStatus) && statusAgeMs < 8000L) {
+            statusBadge = " • " + getString(R.string.tile_status_ok);
+            statusColor = 0xFF10C3A6;
+        } else if ("ERROR".equals(state.cmdStatus) && statusAgeMs < 15000L) {
+            statusBadge = " • " + getString(R.string.tile_status_err);
+            statusColor = 0xFFEF4444;
+        }
 
         LayoutElementBuilders.Column root = new LayoutElementBuilders.Column.Builder()
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                 .addContent(new LayoutElementBuilders.Text.Builder()
-                        .setText(header)
+                        .setText(header + statusBadge)
                         .setFontStyle(new LayoutElementBuilders.FontStyle.Builder()
                                 .setSize(DimensionBuilders.sp(13f))
-                                .setColor(ColorBuilders.argb(state.powerOn ? 0xFF10C3A6 : 0xFF94A3B8))
+                                .setColor(ColorBuilders.argb(!statusBadge.isEmpty()
+                                        ? statusColor
+                                        : (state.powerOn ? 0xFF10C3A6 : 0xFF94A3B8)))
                                 .build())
                         .build())
                 .addContent(spacer(8f))
