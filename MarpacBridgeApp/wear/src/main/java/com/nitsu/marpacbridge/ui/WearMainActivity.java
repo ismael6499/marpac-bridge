@@ -437,6 +437,7 @@ public class WearMainActivity extends AppCompatActivity {
             if (state.timerEndAtMs > 0L) {
                 state.timerEndAtMs = 0L;
                 state.timerAction = "";
+                prefs.saveState(state);
                 WatchDataClient.requestSync(this);
             }
         }

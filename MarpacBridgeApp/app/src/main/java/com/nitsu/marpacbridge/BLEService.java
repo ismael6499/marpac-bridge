@@ -25,6 +25,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -53,6 +54,9 @@ public class BLEService extends Service {
     private static final int MAX_WRITE_RETRIES = 2;
     private static final long CONNECT_TIMEOUT_MS = 5000L;
     private static final long COMMAND_WATCHDOG_MS = 22000L;
+    private static final long BLE_WAKELOCK_TIMEOUT_MS = 30000L;
+
+    private PowerManager.WakeLock bleWakeLock;
 
     private BroadcastReceiver bondStateReceiver;
     private boolean isBondReceiverRegistered = false;
@@ -203,6 +207,7 @@ public class BLEService extends Service {
                 }
                 retryCount = 0;
                 writeRetryCount = 0;
+                acquireBleWakeLock();
                 armCommandWatchdog();
                 broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_PROGRESS, "");
                 
@@ -490,6 +495,7 @@ public class BLEService extends Service {
 
     private synchronized void confirmCommandAndBroadcastOk() {
         cancelTimeouts();
+        releaseBleWakeLock();
         new com.nitsu.marpacbridge.data.MarpacPrefs(this).confirmBleCommandSuccess();
         broadcastCmdState(com.nitsu.marpacbridge.data.MarpacPrefs.CMD_OK, "");
         com.nitsu.marpacbridge.engine.MarpacCommandDispatcher.notifyStateChanged(this, true);
@@ -497,6 +503,7 @@ public class BLEService extends Service {
 
     private synchronized void failCommandAndDisconnect(String reason) {
         cancelTimeouts();
+        releaseBleWakeLock();
         retryCount = 0;
         writeRetryCount = 0;
         commandQueue.clear();
@@ -533,10 +540,37 @@ public class BLEService extends Service {
     }
 
     private synchronized void disconnectGatt() {
+        releaseBleWakeLock();
         closeGattInstance();
         broadcastStatus("Disconnected");
         addLog("Disconnected from device.");
         stopSelf();
+    }
+
+    private synchronized void acquireBleWakeLock() {
+        try {
+            if (bleWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    bleWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MarpacBridge:BLEWakeLock");
+                    bleWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (bleWakeLock != null) {
+                bleWakeLock.acquire(BLE_WAKELOCK_TIMEOUT_MS);
+            }
+        } catch (Exception e) {
+            addLog("Warning: Unable to acquire BLE wake lock: " + e.getMessage());
+        }
+    }
+
+    private synchronized void releaseBleWakeLock() {
+        try {
+            if (bleWakeLock != null && bleWakeLock.isHeld()) {
+                bleWakeLock.release();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void enableNotifications(BluetoothGatt gatt) {
@@ -812,6 +846,7 @@ public class BLEService extends Service {
     public void onDestroy() {
         super.onDestroy();
         cancelTimeouts();
+        releaseBleWakeLock();
         disconnectGatt();
         if (isBondReceiverRegistered && bondStateReceiver != null) {
             try {

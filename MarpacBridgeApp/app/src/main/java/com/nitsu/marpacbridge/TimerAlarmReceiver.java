@@ -25,8 +25,14 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wl = null;
         if (pm != null) {
-            wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MarpacBridge:TimerWakeLock");
-            wl.acquire(15_000L);
+            try {
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MarpacBridge:TimerWakeLock");
+                wl.setReferenceCounted(false);
+                wl.acquire(15_000L);
+            } catch (Exception e) {
+                Log.w(TAG, "Unable to acquire wake lock: " + e.getMessage());
+                wl = null;
+            }
         }
         try {
             Log.d(TAG, "Countdown timer fired.");
